@@ -218,8 +218,8 @@ function setView(view, rerender = true) {
 
 // ---- 넓은 화면: 목록과 지도 사이 손잡이로 너비 조절 ----
 // 손잡이를 끌거나(마우스·터치) 화살표 키로 목록 너비를 바꾸고, 이 기기에 기억한다. 두 번 누르면 처음 크기로.
-const LIST_W_KEY = 'festanow:list-width';
-const LIST_W_DEFAULT = 360;
+// 기본 비율을 바꿀 때 이름을 바꿔, 예전에 끌어 둔 너비 대신 새 기본으로 보이게 한다.
+const LIST_W_KEY = 'festanow:list-width-v2';
 const LIST_W_MIN = 320;
 const MAP_W_MIN = 360;
 
@@ -292,11 +292,16 @@ function initSplitter() {
     bar.addEventListener('pointerup', up, { once: true });
     bar.addEventListener('pointercancel', up, { once: true });
   });
-  bar.addEventListener('dblclick', () => {
+  // 두 번 누르면 기본 비율(목록 넓게, CSS)로 돌아간다.
+  const reset = () => {
     main.style.removeProperty('--list-w');
+    bar.removeAttribute('aria-valuenow');
+    requestAnimationFrame(refreshMap);
+  };
+  bar.addEventListener('dblclick', () => {
     saved = 0;
     try { localStorage.removeItem(LIST_W_KEY); } catch {}
-    apply(LIST_W_DEFAULT);
+    reset();
   });
   bar.addEventListener('keydown', (e) => {
     const step = e.shiftKey ? 120 : 40;
@@ -308,7 +313,7 @@ function initSplitter() {
     e.preventDefault();
   });
   // 창 크기가 바뀌면 지도가 너무 좁아지지 않게 다시 맞춘다.
-  const refit = () => (wide.matches ? apply(saved || LIST_W_DEFAULT) : main.style.removeProperty('--list-w'));
+  const refit = () => (wide.matches && saved ? apply(saved) : reset());
   window.addEventListener('resize', refit);
   refit();
 }

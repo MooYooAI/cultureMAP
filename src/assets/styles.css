@@ -461,8 +461,8 @@ img.thumb { object-fit: contain; } /* 공공누리 제3유형(변경금지) 사�
   .search-row input { flex: 1 1 320px; max-width: 460px; }
   .search-row input, .search-row select { height: 42px; }
   .view-toggle { display: none; }
-  /* 목록 너비(--list-w)는 목록과 지도 사이 손잡이를 끌어 바꾼다(app.js initSplitter) */
-  .layout { display: grid; grid-template-columns: var(--list-w, 360px) 16px minmax(0, 1fr); gap: 20px; column-gap: 2px; padding: 0 24px 24px; align-items: start; }
+  /* 기본은 목록 약 6 : 지도 약 4. 손잡이를 끌면 목록 너비(--list-w)가 고정값으로 바뀐다(app.js initSplitter) */
+  .layout { display: grid; grid-template-columns: var(--list-w, minmax(360px, 62fr)) 16px minmax(360px, 38fr); gap: 20px; column-gap: 2px; padding: 0 24px 24px; align-items: start; }
   .layout > .ad-pane { margin-left: 18px; }
   .splitter:not([hidden]) {
     display: block; position: sticky; top: 12px; height: calc(100vh - 24px); cursor: col-resize;
@@ -490,7 +490,7 @@ img.thumb { object-fit: contain; } /* 공공누리 제3유형(변경금지) 사�
   .footer { padding-bottom: 32px; }
 }
 @media (min-width: 1280px) {
-  .layout { grid-template-columns: var(--list-w, 360px) 16px minmax(0, 1fr) 318px; }
+  .layout { grid-template-columns: var(--list-w, minmax(360px, 62fr)) 16px minmax(360px, 38fr) 318px; }
   .ad-pane, .layout[data-view] .ad-pane { display: grid; margin-top: 0; position: sticky; top: 12px; align-content: start; }
   .ad-tall { display: none; } /* 날씨 카드가 위쪽을 쓰고, 아래에 300×250 배너만 남긴다 */
   .wx-strip { display: none; }
