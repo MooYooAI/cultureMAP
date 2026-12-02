@@ -80,6 +80,19 @@ npm run serve     # http://localhost:8080/
 
 샘플 데이터로 빌드한 사이트는 검색엔진에 올라가지 않도록 `noindex`가 붙습니다. 실제 데이터로 바뀌면 자동으로 빠집니다. 그때 구글 서치 콘솔과 네이버 서치어드바이저에 `sitemap.xml`을 등록하세요.
 
+## 관리자 방문자 대시보드 (/admin/)
+
+`https://festanow.com/admin/`에서 비밀번호로 로그인하면 방문자·페이지뷰·지금 보고 있는 사람, 날짜·시간대별 그래프, 많이 본 페이지, 들어온 곳(검색·SNS), 방문 지역(시·도), 기기·브라우저를 볼 수 있습니다.
+
+- 페이지마다 `assets/track.js`가 경로와 들어온 곳(도메인만)을 `/api/collect`로 보내고, Cloudflare Pages Functions(`functions/`)가 D1 데이터베이스에 쌓습니다. 쿠키는 쓰지 않고, 방문자는 날마다 바뀌는 해시로만 구분합니다.
+- 처음 한 번 Cloudflare에서 설정합니다.
+  1. **Storage & Databases → D1 → Create**: 이름 `festanow-stats` (후기 기능과 같은 데이터베이스 하나를 같이 써도 됩니다)
+  2. **Workers & Pages → culturemap → Settings → Bindings → Add → D1 database**: 변수 이름 `DB` (후기용으로 이미 연결했다면 건너뜀)
+  3. 같은 Settings의 **Variables and Secrets → Add**: 종류 Secret, 이름 `ADMIN_PASSWORD`
+  4. Actions에서 **Build and deploy**를 다시 실행. 표는 첫 방문 때 저절로 만들어집니다.
+- 비용: 무료 한도(Functions 하루 10만 요청, D1 하루 10만 건 쓰기·500만 건 읽기, 5GB) 안에서는 0원입니다. 페이지뷰가 하루 10만을 넘으면 넘는 기록만 실패하고 사이트는 그대로 뜹니다.
+- 비밀번호를 15분 안에 5번 틀리면 그 IP는 15분 동안 로그인이 막힙니다. 비밀번호를 바꾸면 로그인돼 있던 곳이 모두 풀립니다.
+
 ## 앞으로
 
 - 지도 타일: 지금은 OpenStreetMap 공용 타일입니다. 방문자가 늘면 VWorld·카카오 등 키가 있는 타일로 바꾸세요(`site.config.mjs`의 `tiles`).

@@ -55,6 +55,7 @@ ${footer({ root, sources })}
 ${scripts}
 <script src="${root}assets/season.js" defer></script>
 <script type="module" src="${root}assets/stats.js"></script>
+<script src="${root}assets/track.js" defer></script>
 </body>
 </html>
 `;
