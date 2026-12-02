@@ -70,12 +70,22 @@ function want(id) {
 // 목록에는 행사가 1,000개 넘게 그려지므로, 화면 근처에 온 카드의 숫자만 불러온다.
 // 넓은 화면의 목록은 자기 안에서 스크롤되므로, 그 스크롤 칸을 기준으로 미리(800px) 불러온다.
 const observers = new Map();
+// 스크롤 칸은 목록(ul)마다 한 번만 찾는다. 카드 1,000여 개마다 조상 요소의 스타일을 읽으면
+// 브라우저가 매번 화면 배치를 다시 계산해서 첫 화면(지도 포함)이 몇 초씩 늦어졌다.
+const rootOfList = new WeakMap();
 function scrollParent(el) {
-  for (let n = el.parentElement; n && n !== document.body; n = n.parentElement) {
+  const list = el.closest('ul, ol') || el.parentElement;
+  if (rootOfList.has(list)) return rootOfList.get(list);
+  let root = null;
+  for (let n = list; n && n !== document.body; n = n.parentElement) {
     const o = getComputedStyle(n).overflowY;
-    if ((o === 'auto' || o === 'scroll') && n.scrollHeight > n.clientHeight) return n;
+    if (o === 'auto' || o === 'scroll') {
+      root = n;
+      break;
+    }
   }
-  return null;
+  rootOfList.set(list, root);
+  return root;
 }
 function observerFor(el) {
   if (!('IntersectionObserver' in window)) return null;
@@ -156,9 +166,18 @@ document.addEventListener('click', async (ev) => {
   setTimeout(() => btn.classList.remove('pop'), 400);
 });
 
+// 목록이 다시 그려지면 새 숫자 줄을 찾는다. 지도 핀·타일도 계속 추가되므로, 숫자 줄이 들어온 경우에만
+// 한 프레임에 한 번 모아서 찾는다.
+let scanQueued = false;
 new MutationObserver((muts) => {
-  if (!ready) return;
-  for (const m of muts) for (const n of m.addedNodes) if (n.nodeType === 1) scan(n.parentNode || n);
+  if (!ready || scanQueued) return;
+  for (const m of muts)
+    for (const n of m.addedNodes)
+      if (n.nodeType === 1 && (n.matches('[data-stats]') || n.querySelector('[data-stats]'))) {
+        scanQueued = true;
+        requestAnimationFrame(() => ((scanQueued = false), scan()));
+        return;
+      }
 }).observe(document.body, { childList: true, subtree: true });
 // 조회수를 먼저 올리고 숫자를 불러와서, 방금 본 것까지 숫자에 들어가게 한다.
 countView().finally(() => ((ready = true), scan()));

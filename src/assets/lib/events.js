@@ -18,8 +18,11 @@ export const PERIODS = {
 
 const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
 
+// 날짜 형식기는 만들 때 비용이 커서 한 번만 만든다(카드·핀마다 불리면 첫 화면이 느려진다).
+let seoulFmt;
 export function todayInSeoul(now = new Date()) {
-  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul' }).format(now);
+  seoulFmt ||= new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul' });
+  return seoulFmt.format(now);
 }
 
 function parseKey(key) {
