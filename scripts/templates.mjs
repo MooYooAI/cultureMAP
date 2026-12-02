@@ -162,7 +162,11 @@ export function appPage({ root, path, region = '', city = '', category = '', per
     ${cityNav({ root, region, city, cities })}
     <section id="hot" class="hot" aria-labelledby="hot-title"${hot.length ? '' : ' hidden'}>
       <header class="hot-head"><h2 id="hot-title">🔥 지금 많이 찾는 축제</h2><span class="hot-sub">${hotLabel(hot, kfesIds)}</span></header>
-      <ol id="hot-list" class="hot-list">${renderHot(hot, { root, today })}</ol>
+      <div class="hot-track at-start">
+        <ol id="hot-list" class="hot-list">${renderHot(hot, { root, today })}</ol>
+        <button type="button" class="hot-nav hot-prev" aria-label="이전 축제" hidden></button>
+        <button type="button" class="hot-nav hot-next" aria-label="다음 축제" hidden></button>
+      </div>
     </section>
     <div id="wx-strip" class="wx-strip" hidden></div>
     <div class="filter-extra">

@@ -5,6 +5,7 @@ import { REGIONS, REGION_BY_SLUG } from './lib/regions.js';
 import { loadWeather, describe, outingTip } from './lib/weather.js';
 import { addBaseTiles } from './lib/tiles.js';
 import { pickHot, renderHot } from './lib/hot.js';
+import { initHScroll } from './lib/hscroll.js';
 
 const root = document.body.dataset.root || './';
 const presetRegion = document.body.dataset.presetRegion || '';
@@ -31,6 +32,7 @@ let map = null;
 let cluster = null;
 const markers = new Map();
 let weather = null;
+let hotScroll = null;
 
 function readState() {
   const p = new URLSearchParams(location.search);
@@ -94,6 +96,7 @@ function renderHotList() {
   const list = pickHot(hot, events, { region: state.region, today });
   $('#hot').hidden = list.length === 0;
   $('#hot-list').innerHTML = renderHot(list, { root, today });
+  hotScroll?.refresh(true);
 }
 
 // ---- 지도 ----
@@ -495,6 +498,7 @@ async function init() {
   if (state.q) setSearchOpen(true, false);
   bind();
   initSplitter();
+  hotScroll = initHScroll($('.hot-track'));
   initWeather();
   try {
     const res = await fetch(`${root}data/events.json`);
