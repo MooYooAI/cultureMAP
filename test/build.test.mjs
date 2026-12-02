@@ -32,7 +32,7 @@ test('빌드 결과물', async () => {
   const seoul = await read('region/seoul/index.html');
   assert.match(seoul, /서울 축제·공연·전시 일정/);
   assert.match(seoul, /data-preset-region="seoul"/);
-  assert.match(seoul, /href="\.\.\/\.\.\/assets\/styles\.css"/);
+  assert.match(seoul, /href="\.\.\/\.\.\/assets\/styles\.css\?v=[0-9a-f]{10}"/, '화면 파일 주소에 버전을 붙여 예전 파일이 남지 않게');
 
   const ev = result.events.find((e) => e.title === '진주남강유등축제');
   const page = await read(`events/${ev.id}/index.html`);
@@ -47,7 +47,7 @@ test('빌드 결과물', async () => {
   const seoulFest = await read('region/seoul/festival/index.html');
   assert.match(seoulFest, /<h1 id="heading">서울 축제 일정<\/h1>/);
   assert.match(seoulFest, /data-preset-category="festival"/);
-  assert.match(seoulFest, /href="\.\.\/\.\.\/\.\.\/assets\/styles\.css"/);
+  assert.match(seoulFest, /href="\.\.\/\.\.\/\.\.\/assets\/styles\.css\?v=/);
   assert.match(seoulFest, /<select id="category" aria-label="종류" class="is-set">[\s\S]*?<option value="festival" selected>/);
   const weekend = await read('weekend/index.html');
   assert.match(weekend, /<h1 id="heading">전국 이번 주말 축제·공연·전시<\/h1>/);
