@@ -446,6 +446,9 @@ img.thumb { object-fit: contain; } /* 공공누리 제3유형(변경금지) 사�
   .resizing #map { pointer-events: none; }
   /* 목록을 넓히면 일정 카드가 두세 줄로 나란히 놓인다 */
   .list-pane { container-type: inline-size; }
+  /* 행사가 천 개가 넘어도 화면 밖 카드는 크기 계산을 건너뛰어, 목록 너비를 바꿀 때 가볍다 */
+  .cards > .card { content-visibility: auto; contain-intrinsic-size: auto 210px; }
+  .resizing .cards > .card { animation: none; }
   @container (min-width: 640px) { .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   @container (min-width: 1000px) { .cards { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
   .layout[data-view] .map-pane, .layout[data-view] .list-pane { display: block; }
