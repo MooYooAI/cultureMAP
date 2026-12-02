@@ -231,37 +231,59 @@ function initSplitter() {
   let saved = Number(localStorage.getItem(LIST_W_KEY)) || 0;
 
   // 지도가 MAP_W_MIN보다 좁아지지 않게 목록 최대 너비를 정한다.
-  const maxWidth = () => list.getBoundingClientRect().width + pane.getBoundingClientRect().width - MAP_W_MIN;
+  // 크기를 읽으면 브라우저가 화면을 다시 계산하므로, 끄는 동안에는 시작할 때 한 번만 읽는다.
+  const total = () => list.getBoundingClientRect().width + pane.getBoundingClientRect().width;
   const current = () => Math.round(list.getBoundingClientRect().width);
-  let frame = 0;
-  function apply(w, save = false) {
-    if (!wide.matches) return;
-    const width = Math.round(Math.max(LIST_W_MIN, Math.min(w, maxWidth())));
+  const clamp = (w, max) => Math.round(Math.max(LIST_W_MIN, Math.min(w, max)));
+  function setWidth(width, max) {
     main.style.setProperty('--list-w', `${width}px`);
     bar.setAttribute('aria-valuenow', String(width));
     bar.setAttribute('aria-valuemin', String(LIST_W_MIN));
-    bar.setAttribute('aria-valuemax', String(Math.round(Math.max(LIST_W_MIN, maxWidth()))));
-    if (save) {
-      saved = width;
-      try { localStorage.setItem(LIST_W_KEY, String(width)); } catch {}
-    }
-    cancelAnimationFrame(frame);
-    frame = requestAnimationFrame(() => map && map.invalidateSize());
+    bar.setAttribute('aria-valuemax', String(Math.round(Math.max(LIST_W_MIN, max))));
+  }
+  function save(width) {
+    saved = width;
+    try { localStorage.setItem(LIST_W_KEY, String(width)); } catch {}
+  }
+  // 지도는 손을 뗀 뒤 한 번만 다시 맞춘다(끄는 동안 매번 맞추면 핀 묶음을 계속 다시 계산해 버벅인다).
+  const refreshMap = () => map && map.invalidateSize({ pan: false });
+  function apply(w, persist = false) {
+    if (!wide.matches) return;
+    const max = total() - MAP_W_MIN;
+    const width = clamp(w, max);
+    setWidth(width, max);
+    if (persist) save(width);
+    requestAnimationFrame(refreshMap);
   }
 
   bar.addEventListener('pointerdown', (e) => {
-    if (e.button !== 0) return;
+    if (e.button !== 0 || !wide.matches) return;
     e.preventDefault();
     bar.setPointerCapture(e.pointerId);
     bar.classList.add('dragging');
     document.documentElement.classList.add('resizing');
     const left = list.getBoundingClientRect().left;
-    const move = (ev) => apply(ev.clientX - left);
+    const max = total() - MAP_W_MIN;
+    let x = e.clientX;
+    let width = current();
+    let frame = 0;
+    // 마우스 움직임은 1초에 수백 번 올 수 있어, 화면 한 장(약 1/60초)에 한 번만 너비를 바꾼다.
+    const draw = () => {
+      frame = 0;
+      width = clamp(x - left, max);
+      setWidth(width, max);
+    };
+    const move = (ev) => {
+      x = ev.clientX;
+      if (!frame) frame = requestAnimationFrame(draw);
+    };
     const up = () => {
       bar.removeEventListener('pointermove', move);
+      if (frame) { cancelAnimationFrame(frame); draw(); }
       bar.classList.remove('dragging');
       document.documentElement.classList.remove('resizing');
-      apply(current(), true);
+      save(width);
+      requestAnimationFrame(refreshMap);
     };
     bar.addEventListener('pointermove', move);
     bar.addEventListener('pointerup', up, { once: true });
