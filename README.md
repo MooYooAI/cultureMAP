@@ -47,6 +47,29 @@ npm run serve     # http://localhost:8080/
 - 축제 하나에 50개씩 최대 6번 읽습니다(대부분 1번). 블로그 검색 하루 한도는 30,000건이고, 다음 검색은 유료 요금표에 없어 넘으면 호출만 막힙니다.
 - "김치축제"처럼 흔한 이름은 다른 지역 같은 이름 축제의 검색량이 섞일 수 있습니다.
 
+## 방문 후기(댓글·사진)
+
+행사 상세 페이지 아래에 로그인 없이 쓰는 후기 칸이 있습니다. 닉네임과 삭제용 비밀번호를 정해 쓰고, 별점(선택)과 사진 3장까지 붙일 수 있습니다. 사진은 브라우저에서 긴 변 1280px JPEG로 줄여서 올리므로 위치정보(EXIF)가 빠지고 한 장이 보통 100~300KB입니다.
+
+- 코드: `server/reviews.mjs`(API), `functions/api/[[path]].js`(Cloudflare Pages Functions 연결), `src/assets/reviews.js`(화면)
+- 저장: 글은 D1, 사진은 KV. 표는 첫 요청 때 자동으로 만들어집니다.
+- 스팸 막기: 같은 접속지에서 10분 5개·하루 30개까지, 링크 2개까지, 봇용 숨은 칸, 서로 다른 3명이 신고하면 자동으로 숨김. IP는 해시로만 남깁니다.
+- 지우기: 쓴 사람은 비밀번호로, 관리자는 `x-admin-token` 헤더(`ADMIN_TOKEN`)로 `DELETE /api/reviews/<id>`.
+- API가 연결되지 않은 곳(로컬 `npm run serve` 등)에서는 후기 칸이 보이지 않습니다.
+
+일정 카드와 상세 페이지 제목 아래에는 **조회수·좋아요·후기 수**가 나옵니다(`src/assets/stats.js`, `GET /api/stats?ids=`). 조회수는 같은 브라우저에서 하루 한 번, 검색 로봇은 세지 않습니다. 좋아요는 접속지마다 한 번이고 다시 누르면 취소됩니다. 숫자는 모두 D1에 저장합니다(KV는 무료 쓰기가 하루 1,000건이라 조회수에는 맞지 않음).
+
+처음 한 번 Cloudflare에서 설정할 것:
+
+1. **Workers 및 Pages → D1**에서 데이터베이스(예: `festanow-reviews`)를 만듭니다.
+2. **Workers 및 Pages → KV**에서 네임스페이스(예: `festanow-photos`)를 만듭니다. KV 무료 한도는 저장 1GB, 쓰기 하루 1,000건입니다.
+3. Pages 프로젝트 `culturemap` → **설정 → 바인딩**에 D1은 이름 `DB`, KV는 이름 `PHOTOS`로 연결합니다.
+4. 같은 곳 **변수 및 비밀**에 `ADMIN_TOKEN`(관리자 삭제용 아무 긴 문자열), `IP_SALT`(아무 문자열)를 넣습니다.
+5. (선택) 스팸 봇이 늘면 **Turnstile**에서 위젯을 만들고, 비밀 키를 Pages 비밀 `TURNSTILE_SECRET`에, 사이트 키를 저장소 Actions 변수 `TURNSTILE_SITE_KEY`에 넣습니다.
+6. 다시 배포하면 후기 칸이 나타납니다.
+
+사진이 많아져 KV 1GB에 가까워지면 R2(무료 10GB, 카드 등록 필요)로 옮기면 됩니다. `server/reviews.mjs`의 `env.PHOTOS` 부분만 바꾸면 됩니다.
+
 ## 배포 (Cloudflare Pages)
 
 1. Cloudflare **Workers 및 Pages**에 직접 업로드(Direct Upload) 방식의 Pages 프로젝트 `culturemap`을 만들고, 사용자 설정 도메인에 `festanow.com`, `www.festanow.com`을 연결합니다.
@@ -63,8 +86,8 @@ npm run serve     # http://localhost:8080/
 
 - 페이지마다 `assets/track.js`가 경로와 들어온 곳(도메인만)을 `/api/collect`로 보내고, Cloudflare Pages Functions(`functions/`)가 D1 데이터베이스에 쌓습니다. 쿠키는 쓰지 않고, 방문자는 날마다 바뀌는 해시로만 구분합니다.
 - 처음 한 번 Cloudflare에서 설정합니다.
-  1. **Storage & Databases → D1 → Create**: 이름 `festanow-stats`
-  2. **Workers & Pages → culturemap → Settings → Bindings → Add → D1 database**: 변수 이름 `DB`
+  1. **Storage & Databases → D1 → Create**: 이름 `festanow-stats` (후기 기능과 같은 데이터베이스 하나를 같이 써도 됩니다)
+  2. **Workers & Pages → culturemap → Settings → Bindings → Add → D1 database**: 변수 이름 `DB` (후기용으로 이미 연결했다면 건너뜀)
   3. 같은 Settings의 **Variables and Secrets → Add**: 종류 Secret, 이름 `ADMIN_PASSWORD`
   4. Actions에서 **Build and deploy**를 다시 실행. 표는 첫 방문 때 저절로 만들어집니다.
 - 비용: 무료 한도(Functions 하루 10만 요청, D1 하루 10만 건 쓰기·500만 건 읽기, 5GB) 안에서는 0원입니다. 페이지뷰가 하루 10만을 넘으면 넘는 기록만 실패하고 사이트는 그대로 뜹니다.

@@ -16,6 +16,9 @@ export default {
   },
   // 하단에 나오는 문의 이메일. 비워 두면 문의 줄이 나오지 않는다.
   contactEmail: 'nes130@naver.com',
+  // 방문 후기 로봇 확인(Cloudflare Turnstile) 사이트 키. 비워 두면 로봇 확인 없이 쓴다.
+  // 넣을 때는 Pages 프로젝트 환경변수 TURNSTILE_SECRET(비밀 키)도 함께 넣는다.
+  turnstileSiteKey: process.env.TURNSTILE_SITE_KEY || '',
   // 광고 배너 자리(300×250 등). 광고를 넣을 때 true로 바꾸면 목록 옆(넓은 화면)과 목록 아래(모바일)에 다시 나온다.
   showAds: false,
   // 지도 타일: 키 없이 쓰는 OpenStreetMap. 산·숲 색은 styles.css에서 옅게 눌러 단순하게 보이게 한다.

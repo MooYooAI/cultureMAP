@@ -1,9 +1,10 @@
 // 빌드 때 만드는 HTML 페이지 템플릿. root는 페이지 위치에서 사이트 맨 위까지의 상대 경로('./', '../../').
 import config from '../site.config.mjs';
-import { esc, renderCard, eventPath, placeLabel, landingPath, listHeading } from '../src/assets/lib/render.js';
+import { esc, renderCard, statsRow, eventPath, placeLabel, landingPath, listHeading } from '../src/assets/lib/render.js';
 import { CATEGORIES, PERIODS, formatRange, hasLocation, eventStatus, periodRange, monthRange } from '../src/assets/lib/events.js';
 import { REGIONS, REGION_BY_SLUG, cityLabel } from '../src/assets/lib/regions.js';
 import { renderHot } from '../src/assets/lib/hot.js';
+import { LANGS } from '../src/assets/lib/i18n.js';
 import { KEYWORDS, KEYWORD_BY_SLUG, seasonalKeywords } from '../src/assets/lib/keywords.js';
 
 function abs(path) {
@@ -37,24 +38,38 @@ ${config.verification?.naver ? `<meta name="naver-site-verification" content="${
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <link rel="stylesheet" href="${root}assets/styles.css">
+<script>${LANG_BOOT}</script>
 ${head}
 </head>
 <body data-root="${root}" ${bodyAttrs}>
 <a class="skip" href="#main">본문 바로가기</a>
 ${sources.includes('sample') ? '<p class="sample-note">미리보기: 지금은 샘플 데이터예요. 날짜와 내용은 실제와 다를 수 있어요.</p>\n' : ''}<header class="topbar">
   <a class="brand" href="${root}"><img src="${root}assets/icon.svg" alt="" width="28" height="28"><span>${esc(config.siteName)}</span></a>
+  ${langPicker()}
   ${search ? '<button type="button" id="search-toggle" class="search-toggle" aria-label="행사 검색" aria-controls="q" aria-expanded="false"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2.6"/><path d="M15.5 15.5 21 21" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></button>' : ''}
   <p class="tagline"><span class="hook">${esc(config.hook)}</span> <span class="tagline-text">${esc(config.tagline)}</span></p>
 </header>
 ${body}
 ${footer({ root, sources })}
+<script type="module" src="${root}assets/lang.js"></script>
 ${scripts}
 <script src="${root}assets/season.js" defer></script>
+<script type="module" src="${root}assets/stats.js"></script>
 <script src="${root}assets/track.js" defer></script>
 </body>
 </html>
 `;
 }
+
+// 오른쪽 위 언어 선택. 고른 언어는 assets/lang.js가 화면 글자에 적용한다(페이지 원문은 한국어 그대로).
+function langPicker() {
+  return `<label class="lang"><span class="lang-ico" aria-hidden="true">🌐</span><select id="lang" aria-label="언어 선택 · Language">${LANGS.map(
+    (l) => `<option value="${l.code}" lang="${l.html}"${l.code === 'ko' ? ' selected' : ''}>${esc(l.label)}</option>`,
+  ).join('')}</select></label>`;
+}
+
+// 한국어가 아닌 언어를 골라 둔 방문자에게는 번역이 끝날 때까지 한국어 글이 번쩍 보이지 않게 잠깐 가린다(최대 1.5초).
+const LANG_BOOT = `try{var l=new URLSearchParams(location.search).get('lang')||localStorage.getItem('festanow:lang');if(/^(en|zh|ja)/.test(l||'')){var d=document.documentElement;d.classList.add('i18n-wait');setTimeout(function(){d.classList.remove('i18n-wait')},1500)}}catch(e){}`;
 
 // 검색엔진이 모든 목록 페이지를 찾아갈 수 있도록 바닥글에 링크를 모아 둔다.
 const TOPIC_LINKS = [
@@ -162,6 +177,7 @@ ${list}
       <button type="button" id="reset" class="btn">조건 초기화</button>
     </div>
   </section>
+  <div id="splitter" class="splitter" role="separator" aria-orientation="vertical" aria-controls="main" aria-label="목록과 지도 크기 조절" title="끌어서 목록·지도 크기 조절 (두 번 누르면 처음 크기)" tabindex="0" hidden></div>
   <section class="map-pane" aria-label="행사 지도">
     <div id="map"></div>
   </section>
@@ -332,6 +348,31 @@ function eventJsonLd(e) {
   return jsonLd(ld);
 }
 
+// 방문 후기: 목록과 글쓰기 칸. 실제 내용은 assets/reviews.js가 /api/reviews에서 불러온다.
+// API가 없으면(로컬 미리보기 등) 스크립트가 이 칸을 숨긴 채로 둔다.
+function reviewsBlock(e) {
+  const site = config.turnstileSiteKey;
+  return `<section class="reviews" id="reviews" data-event="${esc(e.id)}" hidden>
+    <h2>방문 후기 <span class="rv-count" id="rv-count"></span></h2>
+    <form class="rv-form" id="rv-form" novalidate>
+      <div class="rv-stars" role="radiogroup" aria-label="별점(선택)">${[5, 4, 3, 2, 1]
+        .map((n) => `<label><input type="radio" name="rating" value="${n}"><span aria-hidden="true">★</span><span class="sr">${n}점</span></label>`)
+        .join('')}</div>
+      <textarea name="text" rows="3" maxlength="1000" required placeholder="다녀온 후기, 꿀팁(주차·먹거리·사람 많은 시간)을 남겨 주세요."></textarea>
+      <div class="rv-photos" id="rv-previews"></div>
+      <div class="rv-row">
+        <label class="btn rv-add">📷 사진 <small>(3장까지)</small><input type="file" id="rv-file" accept="image/*" multiple hidden></label>
+        <input name="nickname" maxlength="20" placeholder="닉네임" autocomplete="nickname">
+        <input name="password" type="password" minlength="4" maxlength="32" required placeholder="비밀번호(삭제용)" autocomplete="new-password">
+        <input name="website" class="rv-hp" tabindex="-1" autocomplete="off" aria-hidden="true">
+      </div>
+      ${site ? `<div class="cf-turnstile" data-sitekey="${esc(site)}" data-size="flexible"></div>` : ''}
+      <div class="rv-row rv-submit"><p class="rv-msg" id="rv-msg" role="status"></p><button type="submit" class="btn primary">후기 올리기</button></div>
+    </form>
+    <ul class="rv-list" id="rv-list"></ul>
+  </section>${site ? '\n  <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>' : ''}`;
+}
+
 export function eventPage({ e, related, today, sources, noindex }) {
   const root = '../../';
   const r = REGION_BY_SLUG[e.region];
@@ -374,6 +415,7 @@ export function eventPage({ e, related, today, sources, noindex }) {
   <article>
     <div class="card-tags"><span class="badge cat-${esc(e.category)}">${esc(CATEGORIES[e.category])}</span><span class="badge status-${status.key}" data-start="${e.startDate}" data-end="${e.endDate}" id="status">${esc(status.label)}</span>${e.isFree ? '<span class="badge free">무료</span>' : ''}</div>
     <h1>${esc(e.title)}</h1>
+    ${statsRow(e.id, { big: true }).replace('data-stats=', 'data-view data-stats=')}
     ${image}
     ${program}
     <dl class="info">${rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
@@ -388,6 +430,7 @@ export function eventPage({ e, related, today, sources, noindex }) {
     ${hasLocation(e) ? `<div id="mini-map" class="mini-map" data-lat="${e.lat}" data-lng="${e.lng}" data-title="${esc(e.title)}"></div>` : ''}
     <p class="note">일정과 요금은 주최 측 사정으로 바뀔 수 있어요. 방문 전에 공식 안내를 확인하세요.</p>
   </article>
+  ${reviewsBlock(e)}
   ${
     related.length
       ? `<section class="related"><h2>${ended ? `지금 ${esc(r.name)}에서 열리는 행사` : `${esc(r.name)}의 다른 행사`}</h2><ul class="cards">${related

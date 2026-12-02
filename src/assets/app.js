@@ -19,6 +19,8 @@ const presetCity = document.body.dataset.presetCity || '';
 const presetNear = document.body.dataset.presetNear === '1';
 const hasPreset = Boolean(presetRegion || presetCategory || presetPeriod !== 'all' || presetMonth) && !presetTag;
 const $ = (sel) => document.querySelector(sel);
+// 알림창 글은 화면 밖이라 언어 선택(lang.js)이 직접 못 바꾼다.
+const t = (text) => (window.festaT ? window.festaT(text) : text);
 
 const today = todayInSeoul();
 const state = readState();
@@ -211,6 +213,81 @@ function setView(view, rerender = true) {
   if (rerender) writeState();
 }
 
+// ---- 넓은 화면: 목록과 지도 사이 손잡이로 너비 조절 ----
+// 손잡이를 끌거나(마우스·터치) 화살표 키로 목록 너비를 바꾸고, 이 기기에 기억한다. 두 번 누르면 처음 크기로.
+const LIST_W_KEY = 'festanow:list-width';
+const LIST_W_DEFAULT = 360;
+const LIST_W_MIN = 320;
+const MAP_W_MIN = 360;
+
+function initSplitter() {
+  const bar = $('#splitter');
+  const main = $('#main');
+  const list = main && main.querySelector('.list-pane');
+  const pane = main && main.querySelector('.map-pane');
+  if (!bar || !list || !pane) return;
+  const wide = window.matchMedia('(min-width: 960px)');
+  bar.hidden = false;
+  let saved = Number(localStorage.getItem(LIST_W_KEY)) || 0;
+
+  // 지도가 MAP_W_MIN보다 좁아지지 않게 목록 최대 너비를 정한다.
+  const maxWidth = () => list.getBoundingClientRect().width + pane.getBoundingClientRect().width - MAP_W_MIN;
+  const current = () => Math.round(list.getBoundingClientRect().width);
+  let frame = 0;
+  function apply(w, save = false) {
+    if (!wide.matches) return;
+    const width = Math.round(Math.max(LIST_W_MIN, Math.min(w, maxWidth())));
+    main.style.setProperty('--list-w', `${width}px`);
+    bar.setAttribute('aria-valuenow', String(width));
+    bar.setAttribute('aria-valuemin', String(LIST_W_MIN));
+    bar.setAttribute('aria-valuemax', String(Math.round(Math.max(LIST_W_MIN, maxWidth()))));
+    if (save) {
+      saved = width;
+      try { localStorage.setItem(LIST_W_KEY, String(width)); } catch {}
+    }
+    cancelAnimationFrame(frame);
+    frame = requestAnimationFrame(() => map && map.invalidateSize());
+  }
+
+  bar.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    bar.setPointerCapture(e.pointerId);
+    bar.classList.add('dragging');
+    document.documentElement.classList.add('resizing');
+    const left = list.getBoundingClientRect().left;
+    const move = (ev) => apply(ev.clientX - left);
+    const up = () => {
+      bar.removeEventListener('pointermove', move);
+      bar.classList.remove('dragging');
+      document.documentElement.classList.remove('resizing');
+      apply(current(), true);
+    };
+    bar.addEventListener('pointermove', move);
+    bar.addEventListener('pointerup', up, { once: true });
+    bar.addEventListener('pointercancel', up, { once: true });
+  });
+  bar.addEventListener('dblclick', () => {
+    main.style.removeProperty('--list-w');
+    saved = 0;
+    try { localStorage.removeItem(LIST_W_KEY); } catch {}
+    apply(LIST_W_DEFAULT);
+  });
+  bar.addEventListener('keydown', (e) => {
+    const step = e.shiftKey ? 120 : 40;
+    const keys = { ArrowLeft: -step, ArrowRight: step };
+    if (e.key === 'Home') apply(LIST_W_MIN, true);
+    else if (e.key === 'End') apply(maxWidth(), true);
+    else if (keys[e.key]) apply(current() + keys[e.key], true);
+    else return;
+    e.preventDefault();
+  });
+  // 창 크기가 바뀌면 지도가 너무 좁아지지 않게 다시 맞춘다.
+  const refit = () => (wide.matches ? apply(saved || LIST_W_DEFAULT) : main.style.removeProperty('--list-w'));
+  window.addEventListener('resize', refit);
+  refit();
+}
+
 // ---- 날씨 (오른쪽 배너 자리 + 좁은 화면에서는 목록 위 한 줄) ----
 // 지역을 고르면 그 지역의 오늘·7일 예보, 전국이면 시·도별 오늘 날씨를 보여 준다.
 
@@ -368,7 +445,7 @@ function locate(auto = false) {
   }
   if (!navigator.geolocation) {
     if (auto) return;
-    alert('이 브라우저에서는 위치를 사용할 수 없어요.');
+    alert(t('이 브라우저에서는 위치를 사용할 수 없어요.'));
     return;
   }
   btn.textContent = '📍 위치 찾는 중…';
@@ -385,7 +462,7 @@ function locate(auto = false) {
         $('#count').textContent = `${current().length}개 행사 · 위치를 허용하면 가까운 순으로 보여 드려요`;
         return;
       }
-      alert('위치를 가져오지 못했어요. 브라우저의 위치 권한을 확인해 주세요.');
+      alert(t('위치를 가져오지 못했어요. 브라우저의 위치 권한을 확인해 주세요.'));
     },
     { enableHighAccuracy: false, timeout: 10000, maximumAge: 600000 },
   );
@@ -395,6 +472,7 @@ async function init() {
   syncControls();
   if (state.q) setSearchOpen(true, false);
   bind();
+  initSplitter();
   initWeather();
   try {
     const res = await fetch(`${root}data/events.json`);
