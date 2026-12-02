@@ -371,6 +371,10 @@ img.thumb { object-fit: contain; } /* 공공누리 제3유형(변경금지) 사�
 .region-links { list-style: none; padding: 0; margin: 0 0 16px; display: flex; flex-wrap: wrap; gap: 6px 12px; }
 .region-links a { color: var(--text); font-size: 13px; }
 .attribution { margin: 4px 0; }
+.contact { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 16px 0 0; padding-top: 14px; border-top: 1px solid var(--line); font-size: 13px; }
+.contact a { color: var(--text); }
+.contact .contact-btn { padding: 6px 14px; border: 1px solid var(--line); border-radius: 999px; font-weight: 600; text-decoration: none; }
+.copyright { margin: 10px 0 0; }
 
 /* 넓은 화면: 일정 목록 · 큰 지도(가운데) · 광고 */
 /* 모바일·태블릿: 검색창은 돋보기를 눌러야 펼쳐지고, 접혀 있을 때는 지역 선택과 기간·종류 버튼이 한 줄에 놓인다 */

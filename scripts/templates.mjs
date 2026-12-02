@@ -84,7 +84,20 @@ function footer({ root, sources }) {
   ${notes.map((n) => `<p class="attribution">${esc(n)}</p>`).join('\n  ')}
   <p class="attribution">지도: &copy; OpenStreetMap contributors</p>
   <p class="attribution">날씨: <a href="https://open-meteo.com/" rel="noopener">Open-Meteo.com</a> (CC BY 4.0)</p>
+  ${contact()}
+  <p class="copyright">&copy; ${new Date().getFullYear()} ${esc(config.siteName)}</p>
 </footer>`;
+}
+
+// 사업자 정보 대신 이메일과 문의하기 버튼만 둔다. 행사 정보가 틀렸다는 제보도 여기로 받는다.
+function contact() {
+  const email = config.contactEmail;
+  if (!email) return '';
+  const subject = encodeURIComponent(`[${config.siteName}] 문의`);
+  return `<div class="contact">
+    <span>문의·제보 <a href="mailto:${esc(email)}">${esc(email)}</a></span>
+    <a class="contact-btn" href="mailto:${esc(email)}?subject=${subject}">문의하기</a>
+  </div>`;
 }
 
 // 지역·기간·종류는 모두 눌러서 고르는 칸(select). 기본값이 아닌 걸 고르면 칸이 분홍으로 바뀐다.
