@@ -144,3 +144,12 @@ test('조회수·좋아요·후기 수를 모아 준다', async () => {
   assert.deepEqual(stats['tourapi-2'], { views: 0, likes: 0, reviews: 0, liked: false });
   assert.equal(stats['../bad'], undefined);
 });
+
+test('좋아요: 원하는 상태를 보내면 여러 번 눌러도 그 상태로 맞춘다', async () => {
+  const like = (liked) => req('stats/tourapi-9/like', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ liked }) });
+  assert.deepEqual(await (await like(true)).json(), { liked: true, likes: 1 });
+  // 목록 화면이 오래돼 빈 하트로 보이는 상태에서 다시 눌러도 취소되지 않는다
+  assert.deepEqual(await (await like(true)).json(), { liked: true, likes: 1 });
+  assert.deepEqual(await (await like(false)).json(), { liked: false, likes: 0 });
+  assert.deepEqual(await (await like(false)).json(), { liked: false, likes: 0 });
+});

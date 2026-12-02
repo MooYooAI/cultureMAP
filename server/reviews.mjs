@@ -292,13 +292,26 @@ async function addView(id, request, env) {
   return json({ ok: true });
 }
 
+// 화면이 원하는 상태({ liked: true|false })를 보내면 그대로 맞춘다. 뒤로 가기로 돌아온 목록처럼 화면 숫자가
+// 오래된 경우에도 누른 사람이 본 대로(빈 하트 → 좋아요) 저장되게 하려는 것. 값이 없으면 예전처럼 뒤집는다.
 async function toggleLike(id, request, env) {
   const ip = await ipHash(request, env);
-  const added = await env.DB.prepare('INSERT OR IGNORE INTO event_likes (event_id, ip_hash) VALUES (?, ?)').bind(id, ip).run();
-  let liked = true;
-  if (!added.meta?.changes) {
+  let want = null;
+  try {
+    const body = await request.json();
+    if (typeof body?.liked === 'boolean') want = body.liked;
+  } catch {}
+  let liked;
+  if (want === false) {
     await env.DB.prepare('DELETE FROM event_likes WHERE event_id = ? AND ip_hash = ?').bind(id, ip).run();
     liked = false;
+  } else {
+    const added = await env.DB.prepare('INSERT OR IGNORE INTO event_likes (event_id, ip_hash) VALUES (?, ?)').bind(id, ip).run();
+    liked = true;
+    if (want === null && !added.meta?.changes) {
+      await env.DB.prepare('DELETE FROM event_likes WHERE event_id = ? AND ip_hash = ?').bind(id, ip).run();
+      liked = false;
+    }
   }
   await env.DB.prepare(
     'INSERT INTO event_stats (event_id, likes) VALUES (?, (SELECT COUNT(*) FROM event_likes WHERE event_id = ?)) ON CONFLICT(event_id) DO UPDATE SET likes = excluded.likes',

@@ -80,7 +80,11 @@ document.addEventListener('click', async (ev) => {
   paintAll(id);
   if (s.liked) btn.classList.add('pop');
   try {
-    const res = await fetch(`${API}/${encodeURIComponent(id)}/like`, { method: 'POST' });
+    const res = await fetch(`${API}/${encodeURIComponent(id)}/like`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ liked: s.liked }),
+    });
     if (!res.ok) throw new Error();
     Object.assign(s, await res.json());
   } catch {
@@ -105,4 +109,21 @@ window.addEventListener('reviews:count', (ev) => {
     cache.get(id).reviews = count;
     paintAll(id);
   }
+});
+
+// 상세 페이지에서 좋아요를 누르고 뒤로 가기로 목록에 돌아오면, 브라우저가 예전 화면을 그대로 꺼내 보여 준다.
+// 그때와 다른 탭에 갔다 돌아왔을 때 숫자를 새로 불러온다.
+function refreshAll() {
+  if (disabled || !ready) return;
+  cache.clear();
+  for (const row of document.querySelectorAll('[data-stats]')) pending.add(row.dataset.stats);
+  if (pending.size && !timer) timer = setTimeout(flush, 50);
+}
+window.addEventListener('pageshow', (ev) => {
+  if (ev.persisted) refreshAll();
+});
+let hiddenAt = 0;
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) hiddenAt = Date.now();
+  else if (Date.now() - hiddenAt > 5000) refreshAll();
 });
