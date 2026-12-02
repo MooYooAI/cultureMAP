@@ -7,7 +7,11 @@ import { handle, resetSchemaCache, sniffImage, hashPassword, checkPassword } fro
 function fakeD1() {
   const db = new DatabaseSync(':memory:');
   const stmt = (sql, args = []) => ({
-    bind: (...a) => stmt(sql, a),
+    bind: (...a) => {
+      // 실제 D1처럼 쿼리 하나에 값은 100개까지
+      if (a.length > 100) throw new Error('D1_ERROR: too many SQL variables');
+      return stmt(sql, a);
+    },
     all: async () => ({ results: db.prepare(sql).all(...args) }),
     first: async () => db.prepare(sql).get(...args) ?? null,
     run: async () => {
@@ -162,4 +166,11 @@ test('좋아요는 브라우저 표시(x-fn-uid)마다 한 번: 같은 IP라도 
   assert.deepEqual(await (await like(A, '6.6.6.6')).json(), { liked: true, likes: 2 });
   const { stats } = await (await req('stats?ids=tourapi-7', { headers: { 'x-fn-uid': A } }, '7.7.7.7')).json();
   assert.equal(stats['tourapi-7'].liked, true);
+});
+
+test('한 번에 많은 id를 보내도 D1 값 개수 한도(100)를 넘지 않는다', async () => {
+  const ids = Array.from({ length: 120 }, (_, i) => `tourapi-${i}`).join(',');
+  const res = await req(`stats?ids=${ids}`);
+  assert.equal(res.status, 200);
+  assert.equal(Object.keys((await res.json()).stats).length, 50);
 });
