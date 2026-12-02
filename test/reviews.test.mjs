@@ -153,3 +153,13 @@ test('좋아요: 원하는 상태를 보내면 여러 번 눌러도 그 상태�
   assert.deepEqual(await (await like(false)).json(), { liked: false, likes: 0 });
   assert.deepEqual(await (await like(false)).json(), { liked: false, likes: 0 });
 });
+
+test('좋아요는 브라우저 표시(x-fn-uid)마다 한 번: 같은 IP라도 브라우저가 다르면 따로, IP가 바뀌어도 같은 브라우저면 그대로', async () => {
+  const A = 'a'.repeat(32), B = 'b'.repeat(32);
+  const like = (uid, ip) => req('stats/tourapi-7/like', { method: 'POST', headers: { 'content-type': 'application/json', 'x-fn-uid': uid }, body: JSON.stringify({ liked: true }) }, ip);
+  await like(A, '5.5.5.5');
+  assert.deepEqual(await (await like(B, '5.5.5.5')).json(), { liked: true, likes: 2 });
+  assert.deepEqual(await (await like(A, '6.6.6.6')).json(), { liked: true, likes: 2 });
+  const { stats } = await (await req('stats?ids=tourapi-7', { headers: { 'x-fn-uid': A } }, '7.7.7.7')).json();
+  assert.equal(stats['tourapi-7'].liked, true);
+});

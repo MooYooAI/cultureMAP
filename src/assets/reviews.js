@@ -40,7 +40,7 @@ async function init() {
 
   let reviews;
   try {
-    const res = await fetch(`${API}/reviews?event=${encodeURIComponent(eventId)}`);
+    const res = await fetch(`${API}/reviews?event=${encodeURIComponent(eventId)}&t=${Date.now()}`, { cache: 'no-store' });
     if (!res.ok || !(res.headers.get('content-type') || '').includes('json')) return; // API가 없으면 칸을 숨긴 채로 둔다
     reviews = (await res.json()).reviews;
   } catch {
