@@ -38,6 +38,16 @@ function ticketStub(e, status) {
   return `<div class="stub" aria-hidden="true"><span class="stub-m">${m}월</span><span class="stub-d">${d}</span><span class="stub-w">${dow} ${upcoming ? '시작' : '마감'}</span></div>`;
 }
 
+// 조회수·좋아요·후기 수 줄. 숫자는 assets/stats.js가 /api/stats에서 채우고, 그 전(또는 API가 없으면)에는 숨어 있다.
+const ICONS = {
+  views: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>',
+  likes: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5 3.8 12.6a5 5 0 0 1 7.1-7.1l1.1 1.1 1.1-1.1a5 5 0 0 1 7.1 7.1Z"/></svg>',
+  reviews: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5c5 0 9 3.4 9 7.7s-4 7.6-9 7.6c-1 0-2-.1-2.9-.4L4 20.5l1.4-4A7.2 7.2 0 0 1 3 11.2C3 6.9 7 3.5 12 3.5Z"/></svg>',
+};
+export function statsRow(id, { big = false } = {}) {
+  return `<p class="ev-stats${big ? ' big' : ''}" data-stats="${esc(id)}" hidden><span class="st" title="조회수">${ICONS.views}<b data-k="views">0</b></span><button type="button" class="st like-btn" aria-pressed="false" aria-label="좋아요">${ICONS.likes}<b data-k="likes">0</b></button><span class="st" title="후기">${ICONS.reviews}<b data-k="reviews">0</b></span></p>`;
+}
+
 export function renderCard(e, { root = './', today, origin = null } = {}) {
   const status = eventStatus(e, today);
   const dist =
@@ -58,6 +68,7 @@ export function renderCard(e, { root = './', today, origin = null } = {}) {
     <h2 class="card-title"><a href="${root}${eventPath(e)}">${esc(e.title)}</a></h2>
     <p class="card-date"><span class="card-range">${esc(cardRange(e))}</span>${e.time ? ` · ${esc(e.time)}` : ''}</p>
     <p class="card-place">${esc(placeLabel(e))}</p>
+    ${statsRow(e.id)}
   </div>
   ${photo}
 </li>`;

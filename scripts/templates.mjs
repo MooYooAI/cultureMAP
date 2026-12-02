@@ -1,6 +1,6 @@
 // 빌드 때 만드는 HTML 페이지 템플릿. root는 페이지 위치에서 사이트 맨 위까지의 상대 경로('./', '../../').
 import config from '../site.config.mjs';
-import { esc, renderCard, eventPath, placeLabel, landingPath, listHeading } from '../src/assets/lib/render.js';
+import { esc, renderCard, statsRow, eventPath, placeLabel, landingPath, listHeading } from '../src/assets/lib/render.js';
 import { CATEGORIES, PERIODS, formatRange, hasLocation, eventStatus, periodRange, monthRange } from '../src/assets/lib/events.js';
 import { REGIONS, REGION_BY_SLUG, cityLabel } from '../src/assets/lib/regions.js';
 import { renderHot } from '../src/assets/lib/hot.js';
@@ -50,6 +50,7 @@ ${body}
 ${footer({ root, sources })}
 ${scripts}
 <script src="${root}assets/season.js" defer></script>
+<script type="module" src="${root}assets/stats.js"></script>
 </body>
 </html>
 `;
@@ -398,6 +399,7 @@ export function eventPage({ e, related, today, sources, noindex }) {
   <article>
     <div class="card-tags"><span class="badge cat-${esc(e.category)}">${esc(CATEGORIES[e.category])}</span><span class="badge status-${status.key}" data-start="${e.startDate}" data-end="${e.endDate}" id="status">${esc(status.label)}</span>${e.isFree ? '<span class="badge free">무료</span>' : ''}</div>
     <h1>${esc(e.title)}</h1>
+    ${statsRow(e.id, { big: true }).replace('data-stats=', 'data-view data-stats=')}
     ${image}
     ${program}
     <dl class="info">${rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>

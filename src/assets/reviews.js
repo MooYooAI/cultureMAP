@@ -50,6 +50,7 @@ async function init() {
 
   const render = () => {
     count.textContent = reviews.length ? `${reviews.length}` : '';
+    window.dispatchEvent(new CustomEvent('reviews:count', { detail: { id: eventId, count: reviews.length } }));
     list.replaceChildren(...(reviews.length ? reviews.map(item) : [el('li', { class: 'rv-empty' }, '아직 후기가 없어요. 첫 후기를 남겨 주세요! 🙌')]));
   };
 

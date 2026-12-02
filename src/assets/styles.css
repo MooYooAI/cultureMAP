@@ -546,3 +546,17 @@ body[data-season='summer'] {
 .rv-tools button { border: 0; background: none; color: var(--muted); font-size: 12px; cursor: pointer; padding: 2px; }
 .rv-tools button:hover { color: var(--brand-strong); text-decoration: underline; }
 .rv-empty { padding: 16px 0 0; color: var(--muted); font-size: 14px; }
+
+/* 조회수·좋아요·후기 수 */
+.ev-stats { display: flex; align-items: center; gap: 14px; margin: 4px 0 0; font-size: 13px; color: var(--muted); }
+.ev-stats .st { display: inline-flex; align-items: center; gap: 4px; padding: 0; border: 0; background: none; font: inherit; color: inherit; }
+.ev-stats svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }
+.ev-stats b { font-weight: 700; color: var(--text); font-variant-numeric: tabular-nums; }
+.like-btn { position: relative; z-index: 1; cursor: pointer; margin: -6px; padding: 6px !important; border-radius: 999px; }
+.like-btn:hover { color: var(--brand); }
+.like-btn[aria-pressed='true'] { color: var(--brand); }
+.like-btn[aria-pressed='true'] svg { fill: currentColor; }
+.like-btn.pop svg { animation: like-pop .4s cubic-bezier(.2, .8, .2, 1.4); }
+@keyframes like-pop { 0% { transform: scale(1); } 40% { transform: scale(1.35); } 100% { transform: scale(1); } }
+.ev-stats.big { gap: 18px; margin: 8px 0 14px; font-size: 15px; }
+.ev-stats.big svg { width: 20px; height: 20px; }

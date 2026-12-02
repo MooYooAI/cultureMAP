@@ -37,6 +37,16 @@ const SCHEMA = [
   )`,
   'CREATE INDEX IF NOT EXISTS reviews_event ON reviews (event_id, created_at)',
   'CREATE INDEX IF NOT EXISTS reviews_ip ON reviews (ip_hash, created_at)',
+  `CREATE TABLE IF NOT EXISTS event_stats (
+    event_id TEXT PRIMARY KEY,
+    views INTEGER NOT NULL DEFAULT 0,
+    likes INTEGER NOT NULL DEFAULT 0
+  )`,
+  `CREATE TABLE IF NOT EXISTS event_likes (
+    event_id TEXT NOT NULL,
+    ip_hash TEXT NOT NULL,
+    PRIMARY KEY (event_id, ip_hash)
+  )`,
   `CREATE TABLE IF NOT EXISTS review_reports (
     review_id TEXT NOT NULL,
     ip_hash TEXT NOT NULL,
@@ -254,7 +264,52 @@ async function getPhoto(key, env) {
   });
 }
 
-// /api/reviews, /api/reviews/<id>, /api/reviews/<id>/report, /api/photos/<key>
+// 카드에 붙는 숫자(조회·좋아요·후기). 조회수는 같은 브라우저에서 하루 한 번만 보내고(브라우저에서 거른다),
+// 좋아요는 접속지(IP 해시)마다 한 번이라 다시 누르면 취소된다.
+const BOT_UA = /bot|crawl|spider|slurp|preview|headless|lighthouse/i;
+const MAX_STATS_IDS = 100;
+
+async function getStats(url, request, env) {
+  const ids = [...new Set((url.searchParams.get('ids') || '').split(',').filter((x) => EVENT_ID.test(x)))].slice(0, MAX_STATS_IDS);
+  if (!ids.length) return json({ stats: {} });
+  const marks = ids.map(() => '?').join(',');
+  const ip = await ipHash(request, env);
+  const [base, counts, liked] = await Promise.all([
+    env.DB.prepare(`SELECT event_id, views, likes FROM event_stats WHERE event_id IN (${marks})`).bind(...ids).all(),
+    env.DB.prepare(`SELECT event_id, COUNT(*) AS n FROM reviews WHERE hidden = 0 AND event_id IN (${marks}) GROUP BY event_id`).bind(...ids).all(),
+    env.DB.prepare(`SELECT event_id FROM event_likes WHERE ip_hash = ? AND event_id IN (${marks})`).bind(ip, ...ids).all(),
+  ]);
+  const stats = Object.fromEntries(ids.map((id) => [id, { views: 0, likes: 0, reviews: 0, liked: false }]));
+  for (const r of base.results) Object.assign(stats[r.event_id], { views: r.views, likes: r.likes });
+  for (const r of counts.results) stats[r.event_id].reviews = r.n;
+  for (const r of liked.results) stats[r.event_id].liked = true;
+  return json({ stats });
+}
+
+async function addView(id, request, env) {
+  if (BOT_UA.test(request.headers.get('user-agent') || '')) return json({ ok: true });
+  await env.DB.prepare('INSERT INTO event_stats (event_id, views) VALUES (?, 1) ON CONFLICT(event_id) DO UPDATE SET views = views + 1').bind(id).run();
+  return json({ ok: true });
+}
+
+async function toggleLike(id, request, env) {
+  const ip = await ipHash(request, env);
+  const added = await env.DB.prepare('INSERT OR IGNORE INTO event_likes (event_id, ip_hash) VALUES (?, ?)').bind(id, ip).run();
+  let liked = true;
+  if (!added.meta?.changes) {
+    await env.DB.prepare('DELETE FROM event_likes WHERE event_id = ? AND ip_hash = ?').bind(id, ip).run();
+    liked = false;
+  }
+  await env.DB.prepare(
+    'INSERT INTO event_stats (event_id, likes) VALUES (?, (SELECT COUNT(*) FROM event_likes WHERE event_id = ?)) ON CONFLICT(event_id) DO UPDATE SET likes = excluded.likes',
+  )
+    .bind(id, id)
+    .run();
+  const row = await env.DB.prepare('SELECT likes FROM event_stats WHERE event_id = ?').bind(id).first();
+  return json({ liked, likes: row?.likes || 0 });
+}
+
+// /api/reviews, /api/reviews/<id>, /api/reviews/<id>/report, /api/photos/<key>, /api/stats?ids=, /api/stats/<id>/view|like
 export async function handle(request, env) {
   if (!env.DB || !env.PHOTOS) return fail(503, '후기 기능을 준비하고 있어요.');
   const url = new URL(request.url);
@@ -262,8 +317,14 @@ export async function handle(request, env) {
   const method = request.method;
   try {
     if (parts[0] === 'photos' && parts.length === 2 && method === 'GET') return await getPhoto(parts[1], env);
-    if (parts[0] !== 'reviews') return fail(404, '없는 주소예요.');
+    if (parts[0] !== 'reviews' && parts[0] !== 'stats') return fail(404, '없는 주소예요.');
     await ensureSchema(env.DB);
+    if (parts[0] === 'stats') {
+      if (parts.length === 1 && method === 'GET') return await getStats(url, request, env);
+      if (parts.length === 3 && EVENT_ID.test(parts[1]) && method === 'POST' && parts[2] === 'view') return await addView(parts[1], request, env);
+      if (parts.length === 3 && EVENT_ID.test(parts[1]) && method === 'POST' && parts[2] === 'like') return await toggleLike(parts[1], request, env);
+      return fail(404, '없는 주소예요.');
+    }
     if (parts.length === 1 && method === 'GET') return await listReviews(url, env);
     if (parts.length === 1 && method === 'POST') return await createReview(request, env);
     if (parts.length >= 2 && !REVIEW_ID.test(parts[1])) return fail(404, '없는 후기예요.');

@@ -126,3 +126,21 @@ test('그림 형식·비밀번호 확인', async () => {
   assert.ok(await checkPassword('abcd', h));
   assert.ok(!(await checkPassword('abce', h)));
 });
+
+test('조회수·좋아요·후기 수를 모아 준다', async () => {
+  await post({ text: '첫 후기입니다' });
+  await post({ text: '둘째 후기입니다' }, [], '3.3.3.3');
+  await req('stats/tourapi-1/view', { method: 'POST' });
+  await req('stats/tourapi-1/view', { method: 'POST' });
+  await req('stats/tourapi-1/view', { method: 'POST', headers: { 'user-agent': 'Googlebot/2.1' } });
+  let r = await (await req('stats/tourapi-1/like', { method: 'POST' })).json();
+  assert.deepEqual(r, { liked: true, likes: 1 });
+  await req('stats/tourapi-1/like', { method: 'POST' }, '4.4.4.4');
+  r = await (await req('stats/tourapi-1/like', { method: 'POST' })).json();
+  assert.deepEqual(r, { liked: false, likes: 1 });
+
+  const { stats } = await (await req('stats?ids=tourapi-1,tourapi-2,../bad', {}, '4.4.4.4')).json();
+  assert.deepEqual(stats['tourapi-1'], { views: 2, likes: 1, reviews: 2, liked: true });
+  assert.deepEqual(stats['tourapi-2'], { views: 0, likes: 0, reviews: 0, liked: false });
+  assert.equal(stats['../bad'], undefined);
+});

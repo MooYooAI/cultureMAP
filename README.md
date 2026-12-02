@@ -57,6 +57,8 @@ npm run serve     # http://localhost:8080/
 - 지우기: 쓴 사람은 비밀번호로, 관리자는 `x-admin-token` 헤더(`ADMIN_TOKEN`)로 `DELETE /api/reviews/<id>`.
 - API가 연결되지 않은 곳(로컬 `npm run serve` 등)에서는 후기 칸이 보이지 않습니다.
 
+일정 카드와 상세 페이지 제목 아래에는 **조회수·좋아요·후기 수**가 나옵니다(`src/assets/stats.js`, `GET /api/stats?ids=`). 조회수는 같은 브라우저에서 하루 한 번, 검색 로봇은 세지 않습니다. 좋아요는 접속지마다 한 번이고 다시 누르면 취소됩니다. 숫자는 모두 D1에 저장합니다(KV는 무료 쓰기가 하루 1,000건이라 조회수에는 맞지 않음).
+
 처음 한 번 Cloudflare에서 설정할 것:
 
 1. **Workers 및 Pages → D1**에서 데이터베이스(예: `festanow-reviews`)를 만듭니다.
