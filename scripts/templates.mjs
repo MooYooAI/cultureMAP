@@ -161,6 +161,7 @@ ${list}
       <button type="button" id="reset" class="btn">조건 초기화</button>
     </div>
   </section>
+  <div id="splitter" class="splitter" role="separator" aria-orientation="vertical" aria-controls="main" aria-label="목록과 지도 크기 조절" title="끌어서 목록·지도 크기 조절 (두 번 누르면 처음 크기)" tabindex="0" hidden></div>
   <section class="map-pane" aria-label="행사 지도">
     <div id="map"></div>
   </section>
