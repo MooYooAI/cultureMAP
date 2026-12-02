@@ -19,6 +19,8 @@ const presetCity = document.body.dataset.presetCity || '';
 const presetNear = document.body.dataset.presetNear === '1';
 const hasPreset = Boolean(presetRegion || presetCategory || presetPeriod !== 'all' || presetMonth) && !presetTag;
 const $ = (sel) => document.querySelector(sel);
+// 알림창 글은 화면 밖이라 언어 선택(lang.js)이 직접 못 바꾼다.
+const t = (text) => (window.festaT ? window.festaT(text) : text);
 
 const today = todayInSeoul();
 const state = readState();
@@ -443,7 +445,7 @@ function locate(auto = false) {
   }
   if (!navigator.geolocation) {
     if (auto) return;
-    alert('이 브라우저에서는 위치를 사용할 수 없어요.');
+    alert(t('이 브라우저에서는 위치를 사용할 수 없어요.'));
     return;
   }
   btn.textContent = '📍 위치 찾는 중…';
@@ -460,7 +462,7 @@ function locate(auto = false) {
         $('#count').textContent = `${current().length}개 행사 · 위치를 허용하면 가까운 순으로 보여 드려요`;
         return;
       }
-      alert('위치를 가져오지 못했어요. 브라우저의 위치 권한을 확인해 주세요.');
+      alert(t('위치를 가져오지 못했어요. 브라우저의 위치 권한을 확인해 주세요.'));
     },
     { enableHighAccuracy: false, timeout: 10000, maximumAge: 600000 },
   );
