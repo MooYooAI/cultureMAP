@@ -115,8 +115,9 @@ export function setLang(next, { persist = true } = {}) {
   if (persist) save(lang);
   document.documentElement.lang = LANGS.find((l) => l.code === lang).html;
   document.documentElement.dataset.lang = lang;
-  const select = document.getElementById('lang');
-  if (select) select.value = lang;
+  const cur = document.getElementById('lang-cur');
+  if (cur) cur.textContent = LANGS.find((l) => l.code === lang).label;
+  for (const li of document.querySelectorAll('#lang-menu [data-lang]')) li.setAttribute('aria-selected', String(li.dataset.lang === lang));
   if (observer) observer.disconnect();
   walk(document.body);
   note();
@@ -132,4 +133,51 @@ window.festaT = (text) => translate(text, lang);
 const fromUrl = normalizeLang(new URLSearchParams(location.search).get('lang'));
 const initial = fromUrl || normalizeLang(stored()) || 'ko';
 setLang(initial, { persist: Boolean(fromUrl) });
-document.getElementById('lang')?.addEventListener('change', (ev) => setLang(ev.target.value));
+
+// 언어 메뉴: 버튼을 누르면 펼치고, 고르거나 바깥을 누르거나 Esc를 누르면 닫는다. 위아래 화살표로도 고를 수 있다.
+const btn = document.getElementById('lang-btn');
+const menu = document.getElementById('lang-menu');
+const items = () => [...menu.querySelectorAll('[data-lang]')];
+
+function openMenu(open, focus = true) {
+  menu.hidden = !open;
+  btn.setAttribute('aria-expanded', String(open));
+  if (open && focus) (items().find((li) => li.dataset.lang === lang) || items()[0]).focus();
+}
+
+function choose(li) {
+  openMenu(false);
+  btn.focus();
+  if (li.dataset.lang !== lang) setLang(li.dataset.lang);
+}
+
+if (btn && menu) {
+  btn.addEventListener('click', () => openMenu(menu.hidden));
+  btn.addEventListener('keydown', (ev) => {
+    if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') {
+      ev.preventDefault();
+      openMenu(true);
+    }
+  });
+  menu.addEventListener('click', (ev) => {
+    const li = ev.target.closest('[data-lang]');
+    if (li) choose(li);
+  });
+  menu.addEventListener('keydown', (ev) => {
+    const list = items();
+    const i = list.indexOf(document.activeElement);
+    if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') {
+      ev.preventDefault();
+      list[(i + (ev.key === 'ArrowDown' ? 1 : list.length - 1)) % list.length].focus();
+    } else if (ev.key === 'Enter' || ev.key === ' ') {
+      ev.preventDefault();
+      if (i >= 0) choose(list[i]);
+    } else if (ev.key === 'Escape' || ev.key === 'Tab') {
+      openMenu(false);
+      if (ev.key === 'Escape') btn.focus();
+    }
+  });
+  document.addEventListener('click', (ev) => {
+    if (!menu.hidden && !ev.target.closest('#lang')) openMenu(false, false);
+  });
+}
