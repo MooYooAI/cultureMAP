@@ -331,6 +331,31 @@ function eventJsonLd(e) {
   return jsonLd(ld);
 }
 
+// 방문 후기: 목록과 글쓰기 칸. 실제 내용은 assets/reviews.js가 /api/reviews에서 불러온다.
+// API가 없으면(로컬 미리보기 등) 스크립트가 이 칸을 숨긴 채로 둔다.
+function reviewsBlock(e) {
+  const site = config.turnstileSiteKey;
+  return `<section class="reviews" id="reviews" data-event="${esc(e.id)}" hidden>
+    <h2>방문 후기 <span class="rv-count" id="rv-count"></span></h2>
+    <form class="rv-form" id="rv-form" novalidate>
+      <div class="rv-stars" role="radiogroup" aria-label="별점(선택)">${[5, 4, 3, 2, 1]
+        .map((n) => `<label><input type="radio" name="rating" value="${n}"><span aria-hidden="true">★</span><span class="sr">${n}점</span></label>`)
+        .join('')}</div>
+      <textarea name="text" rows="3" maxlength="1000" required placeholder="다녀온 후기, 꿀팁(주차·먹거리·사람 많은 시간)을 남겨 주세요."></textarea>
+      <div class="rv-photos" id="rv-previews"></div>
+      <div class="rv-row">
+        <label class="btn rv-add">📷 사진 <small>(3장까지)</small><input type="file" id="rv-file" accept="image/*" multiple hidden></label>
+        <input name="nickname" maxlength="20" placeholder="닉네임" autocomplete="nickname">
+        <input name="password" type="password" minlength="4" maxlength="32" required placeholder="비밀번호(삭제용)" autocomplete="new-password">
+        <input name="website" class="rv-hp" tabindex="-1" autocomplete="off" aria-hidden="true">
+      </div>
+      ${site ? `<div class="cf-turnstile" data-sitekey="${esc(site)}" data-size="flexible"></div>` : ''}
+      <div class="rv-row rv-submit"><p class="rv-msg" id="rv-msg" role="status"></p><button type="submit" class="btn primary">후기 올리기</button></div>
+    </form>
+    <ul class="rv-list" id="rv-list"></ul>
+  </section>${site ? '\n  <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>' : ''}`;
+}
+
 export function eventPage({ e, related, today, sources, noindex }) {
   const root = '../../';
   const r = REGION_BY_SLUG[e.region];
@@ -387,6 +412,7 @@ export function eventPage({ e, related, today, sources, noindex }) {
     ${hasLocation(e) ? `<div id="mini-map" class="mini-map" data-lat="${e.lat}" data-lng="${e.lng}" data-title="${esc(e.title)}"></div>` : ''}
     <p class="note">일정과 요금은 주최 측 사정으로 바뀔 수 있어요. 방문 전에 공식 안내를 확인하세요.</p>
   </article>
+  ${reviewsBlock(e)}
   ${
     related.length
       ? `<section class="related"><h2>${ended ? `지금 ${esc(r.name)}에서 열리는 행사` : `${esc(r.name)}의 다른 행사`}</h2><ul class="cards">${related

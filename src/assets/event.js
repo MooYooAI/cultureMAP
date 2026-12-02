@@ -42,3 +42,4 @@ function miniMap() {
 
 if (window.L) miniMap();
 else window.addEventListener('load', miniMap, { once: true });
+import './reviews.js';
