@@ -63,9 +63,9 @@ ${scripts}
 
 // 오른쪽 위 언어 선택. 고른 언어는 assets/lang.js가 화면 글자에 적용한다(페이지 원문은 한국어 그대로).
 function langPicker() {
-  return `<label class="lang"><span class="lang-ico" aria-hidden="true">🌐</span><select id="lang" aria-label="언어 선택 · Language">${LANGS.map(
-    (l) => `<option value="${l.code}" lang="${l.html}"${l.code === 'ko' ? ' selected' : ''}>${esc(l.label)}</option>`,
-  ).join('')}</select></label>`;
+  return `<div class="lang" id="lang"><button type="button" class="lang-btn" id="lang-btn" aria-haspopup="listbox" aria-expanded="false" aria-controls="lang-menu" aria-label="언어 선택 · Language"><span class="lang-ico" aria-hidden="true">🌐</span><span id="lang-cur">한국어</span><svg class="lang-caret" viewBox="0 0 10 6" width="10" height="6" aria-hidden="true"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button><ul class="lang-menu" id="lang-menu" role="listbox" aria-label="Language" hidden>${LANGS.map(
+    (l) => `<li role="option" tabindex="-1" data-lang="${l.code}" lang="${l.html}" aria-selected="${l.code === 'ko'}">${esc(l.label)}</li>`,
+  ).join('')}</ul></div>`;
 }
 
 // 한국어가 아닌 언어를 골라 둔 방문자에게는 번역이 끝날 때까지 한국어 글이 번쩍 보이지 않게 잠깐 가린다(최대 1.5초).
