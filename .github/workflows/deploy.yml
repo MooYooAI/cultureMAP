@@ -59,6 +59,8 @@ jobs:
       contents: read
       deployments: write
     steps:
+      # functions/(방문 통계·관리자 API)와 server/를 함께 올리려고 코드도 받는다.
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           name: site

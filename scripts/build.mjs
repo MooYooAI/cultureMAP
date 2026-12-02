@@ -57,6 +57,8 @@ export async function build({ today = process.env.BUILD_TODAY || todayInSeoul(),
   await rm(DIST, { recursive: true, force: true });
   await cp(path.join(ROOT, 'src/assets'), path.join(DIST, 'assets'), { recursive: true });
   await copyVendor();
+  // 관리자 화면(/admin/): 검색엔진에 올리지 않는다. 데이터는 로그인한 뒤에만 /api/admin/* 에서 받는다.
+  await cp(path.join(ROOT, 'src/admin'), path.join(DIST, 'admin'), { recursive: true });
 
   await write(
     'data/events.json',
@@ -148,7 +150,7 @@ export async function build({ today = process.env.BUILD_TODAY || todayInSeoul(),
   );
   await write(
     'robots.txt',
-    noindex ? 'User-agent: *\nDisallow: /\n' : `User-agent: *\nAllow: /\n\nSitemap: ${config.siteUrl}/sitemap.xml\n`,
+    noindex ? 'User-agent: *\nDisallow: /\n' : `User-agent: *\nAllow: /\nDisallow: /admin/\nDisallow: /api/\n\nSitemap: ${config.siteUrl}/sitemap.xml\n`,
   );
   await write(
     'manifest.webmanifest',
