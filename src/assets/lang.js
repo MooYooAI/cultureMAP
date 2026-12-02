@@ -130,9 +130,6 @@ export function setLang(next, { persist = true } = {}) {
 // 화면 코드(알림창 등)에서 쓰는 번역.
 window.festaT = (text) => translate(text, lang);
 
-const fromUrl = normalizeLang(new URLSearchParams(location.search).get('lang'));
-const initial = fromUrl || normalizeLang(stored()) || 'ko';
-setLang(initial, { persist: Boolean(fromUrl) });
 
 // 언어 메뉴: 버튼을 누르면 펼치고, 고르거나 바깥을 누르거나 Esc를 누르면 닫는다. 위아래 화살표로도 고를 수 있다.
 const btn = document.getElementById('lang-btn');
@@ -180,4 +177,13 @@ if (btn && menu) {
   document.addEventListener('click', (ev) => {
     if (!menu.hidden && !ev.target.closest('#lang')) openMenu(false, false);
   });
+}
+
+// 메뉴를 먼저 연결해 두고 번역을 적용한다. 번역 중 문제가 생겨도 메뉴는 눌리고, 가려 둔 화면도 다시 보인다.
+const fromUrl = normalizeLang(new URLSearchParams(location.search).get('lang'));
+try {
+  setLang(fromUrl || normalizeLang(stored()) || 'ko', { persist: Boolean(fromUrl) });
+} catch (err) {
+  document.documentElement.classList.remove('i18n-wait');
+  console.error(err);
 }

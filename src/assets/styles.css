@@ -66,6 +66,7 @@ button, input, select { font: inherit; color: inherit; }
 /* 언어 선택: 오른쪽 위 둥근 버튼(모바일은 돋보기 왼쪽)과, 누르면 아래로 펼쳐지는 둥근 메뉴 */
 .lang { order: 2; margin-left: auto; position: relative; }
 .lang-btn {
+  touch-action: manipulation; -webkit-tap-highlight-color: transparent;
   display: inline-flex; align-items: center; gap: 6px; height: 44px; padding: 0 14px 0 12px;
   border: 1px solid var(--line); border-radius: 999px; background: var(--surface); box-shadow: var(--shadow);
   font-size: 14px; font-weight: 700; cursor: pointer;
@@ -82,6 +83,7 @@ button, input, select { font: inherit; color: inherit; }
 }
 .lang-menu[hidden] { display: none; }
 .lang-menu li {
+  touch-action: manipulation; -webkit-tap-highlight-color: transparent;
   display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-radius: 12px;
   font-size: 14px; font-weight: 600; white-space: nowrap; cursor: pointer;
 }

@@ -1,6 +1,7 @@
 // 정적 사이트 빌드: 데이터 수집 → dist/ 에 HTML·JSON·사이트맵 생성.
 // 사용: npm run build   (API 키 환경변수가 없으면 샘플 데이터 사용)
-import { mkdir, rm, writeFile, cp } from 'node:fs/promises';
+import { mkdir, rm, writeFile, cp, readdir, readFile, stat } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import config from '../site.config.mjs';
@@ -17,7 +18,34 @@ import { pickHot } from '../src/assets/lib/hot.js';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DIST = path.join(ROOT, 'dist');
 
+// 화면 파일(css·js)이 바뀌면 주소 끝의 ?v= 값도 바뀌게 해, 휴대폰·앱 안 브라우저가 예전 파일을 붙잡고 있지 않게 한다.
+// (새 HTML에 예전 스크립트가 섞이면 언어 메뉴 같은 버튼이 눌러도 아무 반응이 없다.)
+let assetVersion = '';
+async function hashAssets(dir) {
+  const h = createHash('sha1');
+  for (const f of (await readdir(dir, { recursive: true })).sort()) {
+    const full = path.join(dir, f);
+    if ((await stat(full)).isFile()) h.update(f).update(await readFile(full));
+  }
+  return h.digest('hex').slice(0, 10);
+}
+export function versionAssets(html, v) {
+  if (!v) return html;
+  return html.replace(/(assets\/(?!vendor\/)[\w/.-]+\.(?:css|js))(?=["'])/g, `$1?v=${v}`);
+}
+// 스크립트 안의 import './lib/x.js'에도 같은 ?v= 를 붙인다.
+async function versionImports(dir, v) {
+  for (const f of await readdir(dir, { recursive: true })) {
+    if (!f.endsWith('.js') || f.startsWith('vendor')) continue;
+    const full = path.join(dir, f);
+    const src = await readFile(full, 'utf8');
+    const out = src.replace(/(from\s+['"])(\.{1,2}\/[\w/.-]+\.js)(['"])/g, `$1$2?v=${v}$3`);
+    if (out !== src) await writeFile(full, out);
+  }
+}
+
 async function write(rel, content) {
+  if (rel.endsWith('.html')) content = versionAssets(content, assetVersion);
   const file = path.join(DIST, rel);
   await mkdir(path.dirname(file), { recursive: true });
   await writeFile(file, content);
@@ -56,6 +84,8 @@ export async function build({ today = process.env.BUILD_TODAY || todayInSeoul(),
 
   await rm(DIST, { recursive: true, force: true });
   await cp(path.join(ROOT, 'src/assets'), path.join(DIST, 'assets'), { recursive: true });
+  assetVersion = await hashAssets(path.join(ROOT, 'src/assets'));
+  await versionImports(path.join(DIST, 'assets'), assetVersion);
   await copyVendor();
   // 관리자 화면(/admin/): 검색엔진에 올리지 않는다. 데이터는 로그인한 뒤에만 /api/admin/* 에서 받는다.
   await cp(path.join(ROOT, 'src/admin'), path.join(DIST, 'admin'), { recursive: true });
