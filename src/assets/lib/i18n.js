@@ -153,6 +153,8 @@ const PHRASES = {
   '바로가기': ['Shortcuts', '快捷链接', 'ショートカット'],
   '시·군·구별 행사': ['Events by city', '按市郡区看活动', '市郡区別イベント'],
   '🔥 지금 많이 찾는 축제': ['🔥 Trending festivals', '🔥 热门庆典', '🔥 いま人気のお祭り'],
+  '이전 축제': ['Previous festivals', '上一个', '前へ'],
+  '다음 축제': ['Next festivals', '下一个', '次へ'],
   '한국관광공사 · 많이 본 순': ['Korea Tourism Organization · most viewed', '韩国观光公社 · 浏览最多', '韓国観光公社・閲覧数順'],
   '관광공사 많이 본 순 · 블로그 글 수': ['Most viewed · blog posts', '浏览最多 · 博客文章数', '閲覧数順・ブログ投稿数'],
   '블로그 글 수 · 최근 7일': ['Blog posts · last 7 days', '博客文章数 · 最近7天', 'ブログ投稿数・直近7日'],

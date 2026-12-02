@@ -128,14 +128,44 @@ button, input, select { font: inherit; color: inherit; }
 
 /* 지금 많이 찾는 축제 */
 /* '이번 주말 어디 가지?' 배지와 같은 주황→분홍→보라 그라데이션이 천천히 흐른다 */
-.hot { margin: 0 0 12px; padding: 12px 0 8px; border-radius: var(--radius); background: var(--grad); background-size: 220% 100%; color: #fff; box-shadow: var(--glow); animation: flow 8s ease-in-out infinite; }
+.hot { margin: 0 0 12px; padding: 12px 0; border-radius: var(--radius); background: var(--grad); background-size: 220% 100%; color: #fff; box-shadow: var(--glow); animation: flow 8s ease-in-out infinite; }
 .hot[hidden] { display: none; }
 .hot-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 0 12px; }
 .hot-head h2 { margin: 0; font-size: 16px; font-weight: 800; color: #fff; }
 .hot-sub { font-size: 11px; color: rgba(255, 255, 255, .8); white-space: nowrap; }
+.hot-track { position: relative; margin-top: 8px; }
+/* 회색 기본 스크롤바 대신: 숨기고, 넘칠 때 가장자리를 흐리게 + PC에서는 좌우 화살표(lib/hscroll.js) */
 .hot-list {
-  list-style: none; margin: 8px 0 0; padding: 0 12px 2px; display: grid; grid-auto-flow: column; grid-auto-columns: 156px;
-  gap: 8px; overflow-x: auto; scrollbar-width: thin; scroll-snap-type: x proximity;
+  list-style: none; margin: 0; padding: 2px 12px 4px; display: grid; grid-auto-flow: column; grid-auto-columns: 156px;
+  gap: 8px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; scroll-snap-type: x proximity;
+  --fade-l: 0px; --fade-r: 0px;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 var(--fade-l), #000 calc(100% - var(--fade-r)), transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0, #000 var(--fade-l), #000 calc(100% - var(--fade-r)), transparent 100%);
+}
+.hot-list::-webkit-scrollbar { display: none; }
+.hot-track.is-overflow:not(.at-start) .hot-list { --fade-l: 28px; }
+.hot-track.is-overflow:not(.at-end) .hot-list { --fade-r: 36px; }
+.hot-nav { display: none; }
+@media (hover: hover) and (pointer: fine) {
+  /* 마우스로는 휠·끌기로 넘기니, 스냅이 휠을 붙잡지 않게 끈다 */
+  .hot-list { scroll-snap-type: none; cursor: grab; }
+  .hot-track.dragging .hot-list { cursor: grabbing; user-select: none; }
+  .hot-track.dragging .hot-item { pointer-events: none; }
+  .hot-nav:not([hidden]) {
+    display: grid; place-items: center; position: absolute; top: 50%; z-index: 1; width: 32px; height: 32px; padding: 0;
+    border: 0; border-radius: 50%; background: rgba(255, 255, 255, .94); color: var(--brand-strong); cursor: pointer;
+    box-shadow: 0 6px 16px rgba(120, 20, 60, .28); transform: translateY(-50%) scale(.9); opacity: .85;
+    transition: opacity .2s, transform .2s, background .15s;
+  }
+  .hot-nav::before { content: ''; width: 8px; height: 8px; border: solid currentColor; border-width: 2.5px 2.5px 0 0; border-radius: 1px; }
+  .hot-prev::before { transform: translateX(1.5px) rotate(-135deg); }
+  .hot-next::before { transform: translateX(-1.5px) rotate(45deg); }
+  .hot-prev { left: 6px; }
+  .hot-next { right: 6px; }
+  .hot-track:hover .hot-nav:not(:disabled), .hot-nav:focus-visible { opacity: 1; transform: translateY(-50%) scale(1); }
+  .hot-nav:hover { background: #fff; }
+  .hot-nav:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+  .hot-nav:disabled { opacity: 0; pointer-events: none; transform: translateY(-50%) scale(.6); }
 }
 .hot-item {
   display: flex; gap: 8px; height: 100%; padding: 8px 10px; border-radius: 14px; background: rgba(255, 255, 255, .16); border: 1px solid rgba(255, 255, 255, .28); color: #fff; backdrop-filter: blur(6px);
