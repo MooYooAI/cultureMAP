@@ -4,6 +4,7 @@ import { esc, renderCard, eventPath, placeLabel, landingPath, listHeading } from
 import { CATEGORIES, PERIODS, formatRange, hasLocation, eventStatus, periodRange, monthRange } from '../src/assets/lib/events.js';
 import { REGIONS, REGION_BY_SLUG, cityLabel } from '../src/assets/lib/regions.js';
 import { renderHot } from '../src/assets/lib/hot.js';
+import { LANGS } from '../src/assets/lib/i18n.js';
 import { KEYWORDS, KEYWORD_BY_SLUG, seasonalKeywords } from '../src/assets/lib/keywords.js';
 
 function abs(path) {
@@ -37,23 +38,36 @@ ${config.verification?.naver ? `<meta name="naver-site-verification" content="${
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <link rel="stylesheet" href="${root}assets/styles.css">
+<script>${LANG_BOOT}</script>
 ${head}
 </head>
 <body data-root="${root}" ${bodyAttrs}>
 <a class="skip" href="#main">본문 바로가기</a>
 ${sources.includes('sample') ? '<p class="sample-note">미리보기: 지금은 샘플 데이터예요. 날짜와 내용은 실제와 다를 수 있어요.</p>\n' : ''}<header class="topbar">
   <a class="brand" href="${root}"><img src="${root}assets/icon.svg" alt="" width="28" height="28"><span>${esc(config.siteName)}</span></a>
+  ${langPicker()}
   ${search ? '<button type="button" id="search-toggle" class="search-toggle" aria-label="행사 검색" aria-controls="q" aria-expanded="false"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2.6"/><path d="M15.5 15.5 21 21" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></button>' : ''}
   <p class="tagline"><span class="hook">${esc(config.hook)}</span> <span class="tagline-text">${esc(config.tagline)}</span></p>
 </header>
 ${body}
 ${footer({ root, sources })}
+<script type="module" src="${root}assets/lang.js"></script>
 ${scripts}
 <script src="${root}assets/season.js" defer></script>
 </body>
 </html>
 `;
 }
+
+// 오른쪽 위 언어 선택. 고른 언어는 assets/lang.js가 화면 글자에 적용한다(페이지 원문은 한국어 그대로).
+function langPicker() {
+  return `<label class="lang"><span class="lang-ico" aria-hidden="true">🌐</span><select id="lang" aria-label="언어 선택 · Language">${LANGS.map(
+    (l) => `<option value="${l.code}" lang="${l.html}"${l.code === 'ko' ? ' selected' : ''}>${esc(l.label)}</option>`,
+  ).join('')}</select></label>`;
+}
+
+// 한국어가 아닌 언어를 골라 둔 방문자에게는 번역이 끝날 때까지 한국어 글이 번쩍 보이지 않게 잠깐 가린다(최대 1.5초).
+const LANG_BOOT = `try{var l=new URLSearchParams(location.search).get('lang')||localStorage.getItem('festanow:lang');if(/^(en|zh|ja)/.test(l||'')){var d=document.documentElement;d.classList.add('i18n-wait');setTimeout(function(){d.classList.remove('i18n-wait')},1500)}}catch(e){}`;
 
 // 검색엔진이 모든 목록 페이지를 찾아갈 수 있도록 바닥글에 링크를 모아 둔다.
 const TOPIC_LINKS = [

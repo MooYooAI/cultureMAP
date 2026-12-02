@@ -26,6 +26,8 @@ test('빌드 결과물', async () => {
   assert.match(index, /<div class="search-row">[\s\S]*<select id="region"[\s\S]*<select id="period"[\s\S]*<select id="category"/, '지역·기간·종류는 고르는 칸');
   assert.match(index, /id="wx-strip"[^>]*><\/div>\s*<div class="filter-extra">[\s\S]*id="free"[\s\S]*id="near"/, "무료만·내 주변 순은 날씨 줄 아래");
   assert.match(index, /id="search-toggle"/);
+  assert.match(index, /<select id="lang"[^>]*>.*value="en".*value="zh".*value="ja"/, '오른쪽 위 언어 선택');
+  assert.match(index, /assets\/lang\.js/);
 
   const seoul = await read('region/seoul/index.html');
   assert.match(seoul, /서울 축제·공연·전시 일정/);
