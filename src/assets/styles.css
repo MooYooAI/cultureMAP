@@ -547,3 +547,60 @@ body[data-season='summer'] {
 .overview p { margin: 0 18px 10px; line-height: 1.75; color: #3a3442; word-break: keep-all; }
 .overview p:last-child { margin-bottom: 16px; }
 .city-links a::before { content: '📍'; margin-right: 3px; }
+
+/* 방문 후기 */
+.reviews { margin: 20px 0; padding: 18px 20px; border-radius: var(--radius); background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow); }
+.reviews h2 { margin: 0 0 12px; font-size: 18px; font-weight: 900; letter-spacing: -.03em; }
+.reviews h2::before { content: '💬 '; }
+.rv-count { margin-left: 4px; color: var(--brand); }
+.rv-form { display: grid; gap: 10px; padding-bottom: 16px; border-bottom: 1px solid var(--line); }
+.rv-form textarea, .rv-form input:not([type]), .rv-form input[type='password'] {
+  width: 100%; padding: 10px 12px; border: 1px solid #d9d2ca; border-radius: 12px; font: inherit; font-size: 15px; background: #fff; color: var(--text);
+}
+.rv-form textarea { resize: vertical; min-height: 84px; line-height: 1.6; }
+.rv-form textarea:focus, .rv-form input:focus { outline: 2px solid var(--brand-soft); border-color: var(--brand); }
+.rv-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.rv-row input:not([type]), .rv-row input[type='password'] { flex: 1 1 140px; width: auto; }
+.rv-add { cursor: pointer; white-space: nowrap; }
+.rv-add small { color: var(--muted); font-weight: 500; }
+.rv-hp { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; }
+.rv-submit { justify-content: flex-end; }
+.rv-msg { flex: 1 1 auto; margin: 0; font-size: 13px; color: var(--brand-strong); }
+.rv-stars { display: flex; gap: 2px; direction: rtl; justify-content: flex-end; width: max-content; }
+.rv-stars label { cursor: pointer; font-size: 24px; color: #d9d2ca; line-height: 1; }
+.rv-stars input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.rv-stars label:hover, .rv-stars label:hover ~ label, .rv-stars input:checked ~ span, .rv-stars label:has(input:checked), .rv-stars label:has(input:checked) ~ label { color: var(--spark); }
+.rv-stars input:focus-visible + span { outline: 2px solid var(--brand); border-radius: 4px; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.rv-photos:empty { display: none; }
+.rv-photos { display: flex; gap: 8px; }
+.rv-thumb { position: relative; }
+.rv-thumb img { width: 72px; height: 72px; object-fit: cover; border-radius: 10px; display: block; }
+.rv-thumb button { position: absolute; top: -6px; right: -6px; width: 22px; height: 22px; border-radius: 50%; border: 0; background: var(--text); color: #fff; cursor: pointer; line-height: 1; }
+.rv-list { list-style: none; margin: 0; padding: 0; }
+.rv-item { padding: 14px 0; border-bottom: 1px solid var(--line); }
+.rv-item:last-child { border-bottom: 0; padding-bottom: 0; }
+.rv-head { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.rv-rating { color: var(--spark); letter-spacing: 1px; }
+.rv-head time { margin-left: auto; color: var(--muted); font-size: 12px; }
+.rv-text { margin: 6px 0 0; line-height: 1.7; white-space: pre-wrap; word-break: break-word; }
+.rv-pics { display: flex; gap: 8px; margin-top: 10px; overflow-x: auto; }
+.rv-pics img { height: 120px; width: auto; max-width: 200px; object-fit: cover; border-radius: 12px; display: block; }
+.rv-tools { display: flex; gap: 10px; justify-content: flex-end; margin-top: 6px; }
+.rv-tools button { border: 0; background: none; color: var(--muted); font-size: 12px; cursor: pointer; padding: 2px; }
+.rv-tools button:hover { color: var(--brand-strong); text-decoration: underline; }
+.rv-empty { padding: 16px 0 0; color: var(--muted); font-size: 14px; }
+
+/* 조회수·좋아요·후기 수 */
+.ev-stats { display: flex; align-items: center; gap: 14px; margin: 4px 0 0; font-size: 13px; color: var(--muted); }
+.ev-stats .st { display: inline-flex; align-items: center; gap: 4px; padding: 0; border: 0; background: none; font: inherit; color: inherit; }
+.ev-stats svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }
+.ev-stats b { font-weight: 700; color: var(--text); font-variant-numeric: tabular-nums; }
+.like-btn { position: relative; z-index: 1; cursor: pointer; margin: -6px; padding: 6px !important; border-radius: 999px; }
+.like-btn:hover { color: var(--brand); }
+.like-btn[aria-pressed='true'] { color: var(--brand); }
+.like-btn[aria-pressed='true'] svg { fill: currentColor; }
+.like-btn.pop svg { animation: like-pop .4s cubic-bezier(.2, .8, .2, 1.4); }
+@keyframes like-pop { 0% { transform: scale(1); } 40% { transform: scale(1.35); } 100% { transform: scale(1); } }
+.ev-stats.big { gap: 18px; margin: 8px 0 14px; font-size: 15px; }
+.ev-stats.big svg { width: 20px; height: 20px; }
