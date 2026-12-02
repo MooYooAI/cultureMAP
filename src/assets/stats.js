@@ -6,6 +6,21 @@ let timer = 0;
 let disabled = false;
 let ready = false;
 
+// 좋아요를 브라우저마다 한 번으로 세려고 처음 한 번 만드는 무작위 표시. 누구인지 알 수 있는 정보는 없다.
+const uid = (() => {
+  try {
+    let v = localStorage.getItem('fn-uid');
+    if (!/^[a-f0-9]{32}$/.test(v || '')) {
+      v = Array.from(crypto.getRandomValues(new Uint8Array(16)), (x) => x.toString(16).padStart(2, '0')).join('');
+      localStorage.setItem('fn-uid', v);
+    }
+    return v;
+  } catch {
+    return '';
+  }
+})();
+const uidHeaders = uid ? { 'x-fn-uid': uid } : {};
+
 const fmt = (n) => (n >= 10000 ? `${(n / 10000).toFixed(n >= 100000 ? 0 : 1)}만` : n >= 1000 ? `${(n / 1000).toFixed(1)}천` : String(n));
 
 function paint(row, s) {
@@ -27,7 +42,8 @@ async function flush() {
   pending = new Set();
   for (let i = 0; i < ids.length && !disabled; i += 100) {
     try {
-      const res = await fetch(`${API}?ids=${ids.slice(i, i + 100).map(encodeURIComponent).join(',')}`);
+      // 주소 끝에 시각을 붙이고 캐시를 쓰지 않게 해서, 브라우저나 Cloudflare가 예전 숫자를 돌려주지 않게 한다.
+      const res = await fetch(`${API}?ids=${ids.slice(i, i + 100).map(encodeURIComponent).join(',')}&t=${Date.now()}`, { cache: 'no-store', headers: uidHeaders });
       if (!res.ok || !(res.headers.get('content-type') || '').includes('json')) return void (disabled = true); // API가 없으면 숫자 줄을 숨긴 채로 둔다
       const { stats } = await res.json();
       for (const [id, s] of Object.entries(stats)) {
@@ -82,7 +98,7 @@ document.addEventListener('click', async (ev) => {
   try {
     const res = await fetch(`${API}/${encodeURIComponent(id)}/like`, {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
+      headers: { 'content-type': 'application/json', ...uidHeaders },
       body: JSON.stringify({ liked: s.liked }),
     });
     if (!res.ok) throw new Error();

@@ -64,7 +64,11 @@ export function resetSchemaCache() {
 }
 
 const json = (data, status = 200, headers = {}) =>
-  new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...headers } });
+  new Response(JSON.stringify(data), {
+    status,
+    // CDN-Cache-Control: Cloudflare 캐시 규칙이 있어도 API 답(숫자·후기)은 저장하지 않게 한다.
+    headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'cdn-cache-control': 'no-store', ...headers },
+  });
 const fail = (status, message) => json({ error: message }, status);
 
 const EVENT_ID = /^[\w.:-]{1,100}$/;
@@ -142,7 +146,7 @@ async function listReviews(url, env) {
   )
     .bind(eventId)
     .all();
-  return json({ reviews: results.map(publicReview) }, 200, { 'cache-control': 'public, max-age=15' });
+  return json({ reviews: results.map(publicReview) });
 }
 
 async function createReview(request, env) {
@@ -265,15 +269,24 @@ async function getPhoto(key, env) {
 }
 
 // 카드에 붙는 숫자(조회·좋아요·후기). 조회수는 같은 브라우저에서 하루 한 번만 보내고(브라우저에서 거른다),
-// 좋아요는 접속지(IP 해시)마다 한 번이라 다시 누르면 취소된다.
+// 좋아요는 브라우저마다 한 번이다. 브라우저가 처음 만든 무작위 표시(x-fn-uid)를 해시로만 저장하고,
+// 표시가 없으면(오래된 화면 등) 접속지(IP 해시)로 대신한다. IP 기준이면 와이파이↔LTE 전환 때 다른 사람이 되고,
+// 회사·카페처럼 IP를 같이 쓰는 곳에서는 한 명만 누를 수 있어서 브라우저 기준으로 바꿨다.
 const BOT_UA = /bot|crawl|spider|slurp|preview|headless|lighthouse/i;
 const MAX_STATS_IDS = 100;
+
+const UID = /^[a-f0-9]{32}$/;
+async function likerKey(request, env) {
+  const uid = request.headers.get('x-fn-uid') || '';
+  if (!UID.test(uid)) return ipHash(request, env);
+  return 'u' + hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${env.IP_SALT || 'festanow'}|uid|${uid}`))).slice(0, 31);
+}
 
 async function getStats(url, request, env) {
   const ids = [...new Set((url.searchParams.get('ids') || '').split(',').filter((x) => EVENT_ID.test(x)))].slice(0, MAX_STATS_IDS);
   if (!ids.length) return json({ stats: {} });
   const marks = ids.map(() => '?').join(',');
-  const ip = await ipHash(request, env);
+  const ip = await likerKey(request, env);
   const [base, counts, liked] = await Promise.all([
     env.DB.prepare(`SELECT event_id, views, likes FROM event_stats WHERE event_id IN (${marks})`).bind(...ids).all(),
     env.DB.prepare(`SELECT event_id, COUNT(*) AS n FROM reviews WHERE hidden = 0 AND event_id IN (${marks}) GROUP BY event_id`).bind(...ids).all(),
@@ -295,7 +308,7 @@ async function addView(id, request, env) {
 // 화면이 원하는 상태({ liked: true|false })를 보내면 그대로 맞춘다. 뒤로 가기로 돌아온 목록처럼 화면 숫자가
 // 오래된 경우에도 누른 사람이 본 대로(빈 하트 → 좋아요) 저장되게 하려는 것. 값이 없으면 예전처럼 뒤집는다.
 async function toggleLike(id, request, env) {
-  const ip = await ipHash(request, env);
+  const ip = await likerKey(request, env);
   let want = null;
   try {
     const body = await request.json();
