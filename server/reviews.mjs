@@ -273,7 +273,8 @@ async function getPhoto(key, env) {
 // 표시가 없으면(오래된 화면 등) 접속지(IP 해시)로 대신한다. IP 기준이면 와이파이↔LTE 전환 때 다른 사람이 되고,
 // 회사·카페처럼 IP를 같이 쓰는 곳에서는 한 명만 누를 수 있어서 브라우저 기준으로 바꿨다.
 const BOT_UA = /bot|crawl|spider|slurp|preview|headless|lighthouse/i;
-const MAX_STATS_IDS = 100;
+// D1은 쿼리 하나에 넣을 수 있는 값이 100개까지라(넘으면 too many SQL variables), 좋아요 확인 쿼리(IP 1개 + id들)에 맞춰 50개로 자른다.
+const MAX_STATS_IDS = 50;
 
 const UID = /^[a-f0-9]{32}$/;
 async function likerKey(request, env) {

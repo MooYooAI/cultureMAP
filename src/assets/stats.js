@@ -36,24 +36,64 @@ function paintAll(id) {
   if (s) for (const row of document.querySelectorAll(`[data-stats="${CSS.escape(id)}"]`)) paint(row, s);
 }
 
+const BATCH = 50; // 서버(/api/stats)가 한 번에 받는 id 수와 같게
+
 async function flush() {
   timer = 0;
-  const ids = [...pending];
+  const ids = [...pending].filter((id) => !cache.has(id));
   pending = new Set();
-  for (let i = 0; i < ids.length && !disabled; i += 100) {
+  for (let i = 0; i < ids.length && !disabled; i += BATCH) {
     try {
       // 주소 끝에 시각을 붙이고 캐시를 쓰지 않게 해서, 브라우저나 Cloudflare가 예전 숫자를 돌려주지 않게 한다.
-      const res = await fetch(`${API}?ids=${ids.slice(i, i + 100).map(encodeURIComponent).join(',')}&t=${Date.now()}`, { cache: 'no-store', headers: uidHeaders });
-      if (!res.ok || !(res.headers.get('content-type') || '').includes('json')) return void (disabled = true); // API가 없으면 숫자 줄을 숨긴 채로 둔다
+      const res = await fetch(`${API}?ids=${ids.slice(i, i + BATCH).map(encodeURIComponent).join(',')}&t=${Date.now()}`, { cache: 'no-store', headers: uidHeaders });
+      const isJson = (res.headers.get('content-type') || '').includes('json');
+      // API가 아예 없으면(로컬 미리보기 등) 숫자 줄을 숨긴 채로 둔다. 잠깐 난 오류는 다음에 다시 불러온다.
+      if (!isJson || res.status === 404 || res.status === 503) return void (disabled = true);
+      if (!res.ok) continue;
       const { stats } = await res.json();
-      for (const [id, s] of Object.entries(stats)) {
-        cache.set(id, s);
+      for (const [id, st] of Object.entries(stats)) {
+        cache.set(id, st);
         paintAll(id);
       }
     } catch {
-      disabled = true;
+      // 네트워크 오류: 다음 스크롤·새로고침 때 다시 시도
     }
   }
+}
+
+function want(id) {
+  if (disabled || cache.has(id)) return;
+  pending.add(id);
+  if (!timer) timer = setTimeout(flush, 80);
+}
+
+// 목록에는 행사가 1,000개 넘게 그려지므로, 화면 근처에 온 카드의 숫자만 불러온다.
+// 넓은 화면의 목록은 자기 안에서 스크롤되므로, 그 스크롤 칸을 기준으로 미리(800px) 불러온다.
+const observers = new Map();
+function scrollParent(el) {
+  for (let n = el.parentElement; n && n !== document.body; n = n.parentElement) {
+    const o = getComputedStyle(n).overflowY;
+    if ((o === 'auto' || o === 'scroll') && n.scrollHeight > n.clientHeight) return n;
+  }
+  return null;
+}
+function observerFor(el) {
+  if (!('IntersectionObserver' in window)) return null;
+  const root = scrollParent(el);
+  if (!observers.has(root)) {
+    const io = new IntersectionObserver(
+      (entries) => {
+        for (const en of entries) {
+          if (!en.isIntersecting) continue;
+          io.unobserve(en.target);
+          want(en.target.dataset.stats);
+        }
+      },
+      { root, rootMargin: '800px 0px' },
+    );
+    observers.set(root, io);
+  }
+  return observers.get(root);
 }
 
 function scan(root = document) {
@@ -61,9 +101,12 @@ function scan(root = document) {
   for (const row of root.querySelectorAll?.('[data-stats][hidden]') || []) {
     const id = row.dataset.stats;
     if (cache.has(id)) paint(row, cache.get(id));
-    else pending.add(id);
+    else {
+      const io = observerFor(row);
+      if (io) io.observe(row);
+      else want(id);
+    }
   }
-  if (pending.size && !timer) timer = setTimeout(flush, 50);
 }
 
 // 상세 페이지를 열면 조회수 +1 (같은 브라우저에서 하루 한 번)
@@ -77,7 +120,7 @@ async function countView() {
     if (localStorage.getItem(key) === today) return;
     localStorage.setItem(key, today);
   } catch {}
-  await fetch(`${API}/${encodeURIComponent(id)}/view`, { method: 'POST' }).catch(() => null);
+  await fetch(`${API}/${encodeURIComponent(id)}/view`, { method: 'POST', keepalive: true }).catch(() => null);
 }
 
 document.addEventListener('click', async (ev) => {
@@ -98,6 +141,8 @@ document.addEventListener('click', async (ev) => {
   try {
     const res = await fetch(`${API}/${encodeURIComponent(id)}/like`, {
       method: 'POST',
+      // 하트를 누르자마자 행사 페이지로 넘어가도 요청이 끊기지 않게 한다.
+      keepalive: true,
       headers: { 'content-type': 'application/json', ...uidHeaders },
       body: JSON.stringify({ liked: s.liked }),
     });
@@ -132,9 +177,19 @@ window.addEventListener('reviews:count', (ev) => {
 function refreshAll() {
   if (disabled || !ready) return;
   cache.clear();
-  for (const row of document.querySelectorAll('[data-stats]')) pending.add(row.dataset.stats);
-  if (pending.size && !timer) timer = setTimeout(flush, 50);
+  // 보이던 줄은 그대로 둔 채 새로 받아 바꾸고, 멀리 있는 줄은 다시 화면 근처에 올 때 불러온다.
+  for (const row of document.querySelectorAll('[data-stats]')) {
+    if (row.hidden) continue;
+    const r = row.getBoundingClientRect();
+    if (r.bottom > -800 && r.top < innerHeight + 800) want(row.dataset.stats);
+    else {
+      row.hidden = true;
+      const io = observerFor(row);
+      if (io) io.observe(row);
+    }
+  }
 }
+
 window.addEventListener('pageshow', (ev) => {
   if (ev.persisted) refreshAll();
 });
