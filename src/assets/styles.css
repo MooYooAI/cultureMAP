@@ -121,6 +121,7 @@ button, input, select { font: inherit; color: inherit; }
 .layout { padding: 0 16px 96px; }
 .layout[data-view='list'] .map-pane { display: none; }
 .layout[data-view='map'] .list-pane { display: none; }
+.splitter { display: none; }
 .map-pane {
   height: calc(100dvh - 220px); min-height: 360px; border-radius: 28px; overflow: hidden;
   border: 1px solid var(--line); box-shadow: var(--shadow);
@@ -394,15 +395,33 @@ img.thumb { object-fit: contain; } /* 공공누리 제3유형(변경금지) 사�
   .search-row input { flex: 1 1 320px; max-width: 460px; }
   .search-row input, .search-row select { height: 42px; }
   .view-toggle { display: none; }
-  .layout { display: grid; grid-template-columns: 360px minmax(0, 1fr); gap: 20px; padding: 0 24px 24px; align-items: start; }
+  /* 목록 너비(--list-w)는 목록과 지도 사이 손잡이를 끌어 바꾼다(app.js initSplitter) */
+  .layout { display: grid; grid-template-columns: var(--list-w, 360px) 16px minmax(0, 1fr); gap: 20px; column-gap: 2px; padding: 0 24px 24px; align-items: start; }
+  .layout > .ad-pane { margin-left: 18px; }
+  .splitter:not([hidden]) {
+    display: block; position: sticky; top: 12px; height: calc(100vh - 24px); cursor: col-resize;
+    touch-action: none; border-radius: 8px; outline: none;
+  }
+  .splitter::before {
+    content: ''; position: absolute; left: 50%; top: 50%; width: 6px; height: 56px; transform: translate(-50%, -50%);
+    border-radius: 3px; background: #cfc4ba; transition: background .15s, height .15s;
+  }
+  .splitter:hover::before, .splitter:focus-visible::before, .splitter.dragging::before { background: var(--brand); height: 88px; }
+  .splitter:focus-visible { box-shadow: 0 0 0 2px var(--brand); }
+  .resizing, .resizing * { cursor: col-resize !important; user-select: none !important; }
+  .resizing #map { pointer-events: none; }
+  /* 목록을 넓히면 일정 카드가 두세 줄로 나란히 놓인다 */
+  .list-pane { container-type: inline-size; }
+  @container (min-width: 640px) { .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @container (min-width: 1000px) { .cards { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
   .layout[data-view] .map-pane, .layout[data-view] .list-pane { display: block; }
   .list-pane { max-height: calc(100vh - 24px); overflow-y: auto; position: sticky; top: 12px; padding: 0 6px 12px 2px; scrollbar-width: thin; }
-  .map-pane { position: sticky; top: 12px; height: calc(100vh - 24px); }
+  .map-pane { position: sticky; top: 12px; height: calc(100vh - 24px); grid-column: 3; }
   .ad-pane, .layout[data-view] .ad-pane { display: none; }
   .footer { padding-bottom: 32px; }
 }
 @media (min-width: 1280px) {
-  .layout { grid-template-columns: 360px minmax(0, 1fr) 300px; }
+  .layout { grid-template-columns: var(--list-w, 360px) 16px minmax(0, 1fr) 318px; }
   .ad-pane, .layout[data-view] .ad-pane { display: grid; margin-top: 0; position: sticky; top: 12px; align-content: start; }
   .ad-tall { display: none; } /* 날씨 카드가 위쪽을 쓰고, 아래에 300×250 배너만 남긴다 */
   .wx-strip { display: none; }
