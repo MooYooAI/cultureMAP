@@ -67,9 +67,19 @@ jobs:
         with:
           name: site
           path: dist
+      # 배포 전 사이트맵을 받아 두었다가, 배포 뒤 새로 생긴 주소만 네이버·빙(IndexNow)에 알린다.
+      - name: Save current sitemap
+        run: curl -fsS -m 20 "${SITE_URL:-https://festanow.com}/sitemap.xml" -o /tmp/old-sitemap.xml || true
+        env:
+          SITE_URL: ${{ vars.SITE_URL }}
       - name: Deploy to Cloudflare Pages
         uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           command: pages deploy dist --project-name=culturemap --branch=main
+      - name: Notify search engines (IndexNow)
+        run: node scripts/indexnow.mjs /tmp/old-sitemap.xml dist/sitemap.xml
+        continue-on-error: true
+        env:
+          SITE_URL: ${{ vars.SITE_URL }}
