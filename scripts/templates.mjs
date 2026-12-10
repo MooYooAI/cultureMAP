@@ -2,7 +2,7 @@
 import config from '../site.config.mjs';
 import { esc, renderCard, statsRow, eventPath, placeLabel, landingPath, listHeading } from '../src/assets/lib/render.js';
 import { CATEGORIES, PERIODS, formatRange, hasLocation, eventStatus, periodRange, monthRange } from '../src/assets/lib/events.js';
-import { REGIONS, REGION_BY_SLUG, cityLabel } from '../src/assets/lib/regions.js';
+import { REGIONS, REGION_BY_SLUG, cityLabel, isCityName } from '../src/assets/lib/regions.js';
 import { renderHot } from '../src/assets/lib/hot.js';
 import { LANGS } from '../src/assets/lib/i18n.js';
 import { KEYWORDS, KEYWORD_BY_SLUG, seasonalKeywords } from '../src/assets/lib/keywords.js';
@@ -136,9 +136,12 @@ export function appPage({ root, path, region = '', city = '', category = '', per
   const title = landingTitle({ r, ...f, heading, isHome, today });
   // "이달의 행사"는 그달 월별 페이지(10월 축제)와 내용이 같아, 검색엔진에는 월별 페이지를 대표 주소로 알린다.
   const canonical = !region && !category && period === 'month' ? landingPath({ month: Number(today.slice(5, 7)) }) : path;
+  const place = r && city ? cityLabel(r.slug, city) : r ? r.searchName : '';
   const intro = near
     ? `<p class="intro">지금 있는 곳에서 가까운 축제·공연·전시를 가까운 순으로 보여 드려요. 위치 사용을 허용하면 바로 정렬되고, 위치는 이 기기에서만 쓰고 저장하지 않아요.</p>`
-    : '';
+    : place && !category && !month && period === 'all'
+      ? `<p class="intro">${esc(place)} 가볼만한곳을 찾는다면 지금 열리는 ${esc(place)} 축제·공연·전시부터 확인해 보세요. 이번 주말 갈 만한 곳과 무료 행사까지 지도와 목록으로 모았어요.</p>`
+      : '';
   const list = events.slice(0, 60).map((e) => renderCard(e, { root, today })).join('\n');
   // 검색창 옆에 지역·기간·종류 고르는 칸을 한 줄로 둔다(모바일은 검색창이 접혀 세 칸만 보인다).
   const body = `<section class="filters" aria-label="검색 조건">
@@ -247,14 +250,14 @@ function landingTitle({ r, city, category, period, month, tag, near, heading, is
   if (tag) return heading;
   if (near) return '내 주변 축제 · 지금 가까운 축제·공연·전시 찾기';
   const what = category ? CATEGORIES[category] : '축제';
-  if (r && city) return `${cityLabel(r.slug, city)} ${what} 일정 ${year} · ${r.searchName} ${city} 축제·공연·전시`;
+  if (r && city) return `${cityLabel(r.slug, city)} ${what} 일정 ${year} · ${cityLabel(r.slug, city)} 가볼만한곳 축제·공연·전시`;
   if (month) {
     const y = monthRange(month, today).year;
-    return r ? `${y}년 ${month}월 ${r.searchName} 축제 일정 · ${r.fullName} 축제·공연·전시` : `${y}년 ${month}월 축제 일정 · 전국 ${month}월 축제·공연·전시`;
+    return r ? `${y}년 ${month}월 ${r.searchName} 축제 일정 · ${month}월 ${r.searchName} 가볼만한곳` : `${y}년 ${month}월 축제 일정 · 전국 ${month}월 축제·공연·전시`;
   }
   if (period === 'weekend') return `${heading} (${weekendLabel(today)})`;
   if (period === 'month') return `${Number(today.slice(5, 7))}월 축제 일정 ${year} · 이달의 전국 축제·공연·전시`;
-  if (r && !category) return `${r.searchName} 축제 일정 ${year} · ${r.fullName} 축제·공연·전시`;
+  if (r && !category) return `${r.searchName} 축제 일정 ${year} · ${r.searchName} 가볼만한곳 축제·공연·전시`;
   if (r && category === 'festival') return `${r.searchName} 축제 ${year} · ${r.fullName} 지역 축제 모음`;
   if (r) return `${r.searchName} ${what} 일정 ${year} · ${r.fullName}`;
   return `전국 ${what} 일정 ${year}`;
@@ -272,7 +275,9 @@ function landingDescription({ r, city, category, period, month, tag, near, today
       : period === 'month'
         ? `${Number(today.slice(5, 7))}월 한 달 동안 `
         : '';
-  return `${when}${where} 열리는 ${what} 일정을 지도와 목록으로 확인하세요. 진행 중인 행사, 곧 시작하는 행사, 무료 행사까지 한눈에 볼 수 있어요.`;
+  const place = r && city ? cityLabel(r.slug, city) : r ? r.searchName : '';
+  const lead = place ? `${place} 가볼만한곳, ${place} 축제를 찾고 있다면 여기서. ` : '';
+  return `${lead}${when}${where} 열리는 ${what} 일정을 지도와 목록으로 확인하세요. 진행 중인 행사, 곧 시작하는 행사, 무료 행사까지 한눈에 볼 수 있어요.`;
 }
 
 // 순위 출처 표시: 모두 관광공사 순위면 그렇게, 블로그 순위가 섞이면 둘 다 적는다.
@@ -405,7 +410,18 @@ export function eventPage({ e, related, today, sources, noindex }) {
   const ended = status.key === 'ended';
   const dateText = formatRange(e.startDate, e.endDate, true);
   const summary = e.description ? e.description.replace(/\s+/g, ' ').slice(0, 110) + (e.description.length > 110 ? '…' : '') : '';
-  const description = `${dateText} ${placeLabel(e)}. ${summary || `${r.name}에서 열리는 ${CATEGORIES[e.category]} 정보와 위치를 확인하세요.`}`;
+  // 지역 검색어("홍천 가볼만한곳", "강원도 축제")로도 이 페이지가 잡히게 설명과 본문 링크에 넣는다.
+  const hasCity = isCityName(e.region, e.city);
+  const place = hasCity ? cityLabel(e.region, e.city) : r.searchName;
+  const description = `${dateText} ${placeLabel(e)}. ${summary || `${r.name}에서 열리는 ${CATEGORIES[e.category]} 정보와 위치를 확인하세요.`} ${place} 가볼만한곳·${r.searchName} 축제 정보.`;
+  const placeLinks = `<nav class="topic-links place-links" aria-label="이 지역 더 보기"><ul>${[
+    ...(hasCity ? [[landingPath({ region: r.slug, city: e.city }), `${place} 가볼만한곳`]] : []),
+    [`region/${r.slug}/`, `${r.searchName} 가볼만한곳`],
+    [landingPath({ region: r.slug, category: 'festival' }), `${r.searchName} 축제`],
+    [landingPath({ region: r.slug, period: 'weekend' }), `${r.searchName} 이번 주말`],
+  ]
+    .map(([href, t]) => `<li><a href="${root}${href}">${esc(t)}</a></li>`)
+    .join('')}</ul></nav>`;
   // 행사 내용(프로그램·출연진)이 가장 중요해서 크게 보여 주고, 긴 개요는 접어 둔다.
   const overview = !e.description
     ? ''
@@ -454,11 +470,12 @@ export function eventPage({ e, related, today, sources, noindex }) {
     </div>
     ${hasLocation(e) ? `<div id="mini-map" class="mini-map" data-lat="${e.lat}" data-lng="${e.lng}" data-title="${esc(e.title)}"></div>` : ''}
     <p class="note">일정과 요금은 주최 측 사정으로 바뀔 수 있어요. 방문 전에 공식 안내를 확인하세요.</p>
+    ${placeLinks}
   </article>
   ${reviewsBlock(e)}
   ${
     related.length
-      ? `<section class="related"><h2>${ended ? `지금 ${esc(r.name)}에서 열리는 행사` : `${esc(r.name)}의 다른 행사`}</h2><ul class="cards">${related
+      ? `<section class="related"><h2>${ended ? `지금 ${esc(r.name)}에서 열리는 행사` : `${esc(place)} 근처 가볼만한곳`}</h2><ul class="cards">${related
           .map((x) => renderCard(x, { root, today }))
           .join('\n')}</ul></section>`
       : ''
