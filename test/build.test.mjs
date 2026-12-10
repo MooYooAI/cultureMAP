@@ -39,6 +39,7 @@ test('빌드 결과물', async () => {
   assert.match(page, /"@type":"Festival"/);
   assert.match(page, /<title>진주남강유등축제 2026 일정·장소 \(\d+\.\d+~\d+\.\d+\) \| 페스타나우<\/title>/, '상세 제목에 연도·일정 검색어');
   assert.match(page, /"@type":"BreadcrumbList"/);
+  assert.match(page, /class="topic-links place-links"[\s\S]*가볼만한곳[\s\S]*축제<\/a>/, '상세 페이지에 지역 가볼만한곳·축제 링크');
   assert.match(page, /<meta property="og:type" content="article">/);
   assert.match(page, new RegExp(`"url":"https://festanow\\.com/events/${ev.id}/"`), '구조화 데이터 url은 이 페이지');
   const rss = await read('rss.xml');
@@ -64,7 +65,9 @@ test('빌드 결과물', async () => {
   assert.match(page, /href="\.\.\/\.\.\/region\/gyeongnam\/festival\/"/, '상세 페이지에서 지역×종류 페이지로 이어진다');
 
   // 검색어별 페이지: 월별, 지역×월, 시군구, 내 주변, 도 이름 제목
-  assert.match(seoul, /<title>서울 축제 일정 2026 · 서울특별시/);
+  assert.match(seoul, /<title>서울 축제 일정 2026 · 서울 가볼만한곳 축제·공연·전시/);
+  assert.match(seoul, /<p class="intro">서울 가볼만한곳을 찾는다면/, '지역 페이지 본문에도 가볼만한곳');
+  assert.match(seoul, /<meta name="description" content="서울 가볼만한곳, 서울 축제를/);
   const gangwon = await read('region/gangwon/index.html');
   assert.match(gangwon, /<h1 id="heading">강원도 축제·공연·전시 일정<\/h1>/);
   const nov = await read('month/11/index.html');
