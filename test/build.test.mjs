@@ -37,6 +37,13 @@ test('빌드 결과물', async () => {
   const ev = result.events.find((e) => e.title === '진주남강유등축제');
   const page = await read(`events/${ev.id}/index.html`);
   assert.match(page, /"@type":"Festival"/);
+  assert.match(page, /<title>진주남강유등축제 2026 일정·장소 \(\d+\.\d+~\d+\.\d+\) \| 페스타나우<\/title>/, '상세 제목에 연도·일정 검색어');
+  assert.match(page, /"@type":"BreadcrumbList"/);
+  assert.match(page, /<meta property="og:type" content="article">/);
+  assert.match(page, new RegExp(`"url":"https://festanow\\.com/events/${ev.id}/"`), '구조화 데이터 url은 이 페이지');
+  const rss = await read('rss.xml');
+  assert.match(rss, /^<\?xml[\s\S]*<rss version="2\.0">[\s\S]*<item><title>/);
+  assert.match(index, /rel="alternate" type="application\/rss\+xml"/);
   assert.match(page, /map\.kakao\.com\/link\/to\//);
 
   assert.match(index, /\| 페스타나우<\/title>/, '사이트 이름은 페스타나우');

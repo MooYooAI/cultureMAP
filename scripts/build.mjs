@@ -9,7 +9,7 @@ import { loadAllEvents } from './sources/index.mjs';
 import { KEYWORDS, eventKeywords } from '../src/assets/lib/keywords.js';
 import { loadHotFestivals, loadKfesRanking, mergeHot } from './trends.mjs';
 import { appPage, eventPage, notFoundPage } from './templates.mjs';
-import { todayInSeoul, sortEvents, filterEvents, CATEGORIES } from '../src/assets/lib/events.js';
+import { todayInSeoul, sortEvents, filterEvents, formatRange, CATEGORIES } from '../src/assets/lib/events.js';
 import { REGIONS, isCityName } from '../src/assets/lib/regions.js';
 import { eventPath, landingPath } from '../src/assets/lib/render.js';
 import { readArchive, writeArchive, mergeArchive } from './archive.mjs';
@@ -98,9 +98,11 @@ export async function build({ today = process.env.BUILD_TODAY || todayInSeoul(),
 
   // 끝난 행사도 1년 동안 상세 페이지를 남긴다(샘플 데이터일 때는 보관함을 건드리지 않는다).
   let ended = [];
+  const firstSeen = new Map();
   if (!noindex) {
     const merged = mergeArchive(await readArchive(), events, today);
     ended = merged.ended;
+    for (const e of Object.values(merged.archive)) firstSeen.set(e.id, e.firstSeen);
     await writeArchive(merged.archive);
   }
 
@@ -178,6 +180,10 @@ export async function build({ today = process.env.BUILD_TODAY || todayInSeoul(),
       .map((u) => `  <url><loc>${config.siteUrl}/${u}</loc><lastmod>${today}</lastmod></url>`)
       .join('\n')}\n</urlset>\n`,
   );
+  // 새 행사 RSS: 네이버 서치어드바이저 "RSS 제출"에 넣으면 새 상세 페이지를 사이트맵보다 빨리 가져간다.
+  await write('rss.xml', rssFeed({ events: upcoming, firstSeen, today }));
+  // IndexNow(네이버·빙) 소유 확인 파일. 배포 뒤 scripts/indexnow.mjs가 새 주소를 바로 알린다.
+  if (config.indexNowKey) await write(`${config.indexNowKey}.txt`, config.indexNowKey);
   await write(
     'robots.txt',
     noindex ? 'User-agent: *\nDisallow: /\n' : `User-agent: *\nAllow: /\nDisallow: /admin/\nDisallow: /api/\n\nSitemap: ${config.siteUrl}/sitemap.xml\n`,
@@ -205,6 +211,38 @@ export async function build({ today = process.env.BUILD_TODAY || todayInSeoul(),
 
   console.log(`[build] ${events.length}개 행사 + 끝난 행사 ${ended.length}개, 목록 ${listPages.length}쪽, 출처: ${sources.join(', ')}${noindex ? ' (noindex)' : ''} → dist/`);
   return { events, sources, noindex, hot, ended };
+}
+
+const RSS_ITEMS = 50;
+function xml(s) {
+  return String(s ?? '').replace(/[<>&'"]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;' })[c]);
+}
+// 처음 받은 날이 최근인 행사부터(같으면 먼저 시작하는 순). 날짜는 한국 시간 오전 6시로 적는다.
+export function rssFeed({ events, firstSeen, today }) {
+  const seen = (e) => firstSeen.get(e.id) || today;
+  const items = [...events]
+    .sort((a, b) => seen(b).localeCompare(seen(a)) || a.startDate.localeCompare(b.startDate))
+    .slice(0, RSS_ITEMS);
+  const date = (d) => new Date(`${d}T06:00:00+09:00`).toUTCString();
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0">
+<channel>
+<title>${xml(config.siteName)} · 새로 올라온 축제·공연·전시</title>
+<link>${config.siteUrl}/</link>
+<description>${xml(config.description)}</description>
+<language>ko</language>
+<lastBuildDate>${date(today)}</lastBuildDate>
+${items
+  .map((e) => {
+    const url = `${config.siteUrl}/${eventPath(e)}`;
+    const region = REGIONS.find((r) => r.slug === e.region)?.name || '';
+    const desc = `${formatRange(e.startDate, e.endDate, true)} · ${region} ${e.venue || ''}. ${String(e.description || '').replace(/\s+/g, ' ').slice(0, 150)}`;
+    return `<item><title>${xml(e.title)}</title><link>${url}</link><guid isPermaLink="true">${url}</guid><category>${xml(CATEGORIES[e.category] || '')}</category><pubDate>${date(seen(e))}</pubDate><description>${xml(desc.trim())}</description></item>`;
+  })
+  .join('\n')}
+</channel>
+</rss>
+`;
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {

@@ -15,7 +15,8 @@ export const MAX_ARCHIVED = 8000;
 // 아직 끝나지 않았는데 이번 수집에서 빠진 행사(취소 등)는 페이지를 만들지 않는다.
 export function mergeArchive(archive, events, today) {
   const next = { ...archive };
-  for (const e of events) next[e.id] = e;
+  // firstSeen: 이 행사를 처음 받은 날. RSS에서 새로 올라온 행사를 앞에 두는 데 쓴다.
+  for (const e of events) next[e.id] = { ...e, firstSeen: archive[e.id]?.firstSeen || today };
   const cutoff = addDays(today, -KEEP_DAYS);
   const current = new Set(events.map((e) => e.id));
   const kept = Object.values(next)

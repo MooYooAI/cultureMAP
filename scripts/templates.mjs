@@ -14,7 +14,7 @@ function abs(path) {
 // 링크를 카톡·SNS에 공유할 때 보이는 대표 이미지(1200×630). 행사 페이지는 행사 사진이 있으면 그 사진을 쓴다.
 const OG_IMAGE = 'assets/og.png';
 
-export function layout({ root, path, canonical = path, title, description, body, head = '', scripts = '', noindex, sources, bodyAttrs = '', image = '', search = false }) {
+export function layout({ root, path, canonical = path, title, description, body, head = '', scripts = '', noindex, sources, bodyAttrs = '', image = '', search = false, ogType = 'website' }) {
   const fullTitle = title.startsWith(config.siteName) ? title : `${title} | ${config.siteName}`;
   return `<!doctype html>
 <html lang="ko">
@@ -24,7 +24,7 @@ export function layout({ root, path, canonical = path, title, description, body,
 <title>${esc(fullTitle)}</title>
 <meta name="description" content="${esc(description)}">
 ${noindex ? '<meta name="robots" content="noindex">\n' : ''}<link rel="canonical" href="${esc(abs(canonical))}">
-<meta property="og:type" content="website">
+<meta property="og:type" content="${ogType}">
 <meta property="og:site_name" content="${esc(config.siteName)}">
 <meta property="og:title" content="${esc(fullTitle)}">
 <meta property="og:description" content="${esc(description)}">
@@ -33,7 +33,7 @@ ${noindex ? '<meta name="robots" content="noindex">\n' : ''}<link rel="canonical
 <meta property="og:image" content="${esc(image || abs(OG_IMAGE))}">
 ${image ? '' : '<meta property="og:image:width" content="1200">\n<meta property="og:image:height" content="630">\n'}<meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#f7f4f0">
-${config.verification?.naver ? `<meta name="naver-site-verification" content="${esc(config.verification.naver)}">\n` : ''}<link rel="icon" href="${root}assets/icon.svg" type="image/svg+xml">
+${config.verification?.naver ? `<meta name="naver-site-verification" content="${esc(config.verification.naver)}">\n` : ''}<link rel="alternate" type="application/rss+xml" title="${esc(config.siteName)} 새 행사" href="${esc(abs('rss.xml'))}">\n<link rel="icon" href="${root}assets/icon.svg" type="image/svg+xml">
 <link rel="manifest" href="${root}manifest.webmanifest">
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
@@ -348,8 +348,29 @@ function eventJsonLd(e) {
   };
   if (e.description) ld.description = e.description;
   if (e.image?.url) ld.image = [e.image.url];
-  if (e.url) ld.url = e.url;
+  // url은 이 상세 페이지(검색엔진이 행사와 페이지를 짝지을 수 있게), 공식 누리집은 sameAs로 둔다.
+  ld.url = abs(eventPath(e));
+  if (e.url) ld.sameAs = e.url;
+  if (e.isFree) ld.offers = { '@type': 'Offer', price: 0, priceCurrency: 'KRW', availability: 'https://schema.org/InStock', url: abs(eventPath(e)) };
   return jsonLd(ld);
+}
+
+// 검색 결과에 "페스타나우 › 강원 › 강원 축제"처럼 위치가 보이게 하는 빵부스러기 구조화 데이터.
+function breadcrumbLd(items) {
+  return jsonLd({
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: items.map(([name, path], i) => ({ '@type': 'ListItem', position: i + 1, name, item: abs(path) })),
+  });
+}
+
+// 상세 페이지 제목: 사람들이 치는 "OO축제 2026 일정"이 앞에 오게, 이름에 연도가 없으면 연도를 붙인다.
+export function eventTitle(e) {
+  const year = e.startDate.slice(0, 4);
+  const named = e.title.includes(year) || e.title.includes(`${year.slice(2)}년`) ? e.title : `${e.title} ${year}`;
+  const md = (d) => `${Number(d.slice(5, 7))}.${Number(d.slice(8, 10))}`;
+  const when = e.startDate === e.endDate ? md(e.startDate) : `${md(e.startDate)}~${md(e.endDate)}`;
+  return `${named} 일정·장소 (${when})`;
 }
 
 // 방문 후기: 목록과 글쓰기 칸. 실제 내용은 assets/reviews.js가 /api/reviews에서 불러온다.
@@ -443,15 +464,21 @@ export function eventPage({ e, related, today, sources, noindex }) {
       : ''
   }
 </main>`;
-  const head = hasLocation(e)
-    ? `<link rel="stylesheet" href="${root}assets/vendor/leaflet/leaflet.css">\n<script type="application/ld+json">${eventJsonLd(e)}</script>`
-    : `<script type="application/ld+json">${eventJsonLd(e)}</script>`;
+  const crumbs = breadcrumbLd([
+    [config.siteName, ''],
+    [`${r.searchName} 축제`, `region/${r.slug}/`],
+    [`${r.name} ${CATEGORIES[e.category]}`, landingPath({ region: r.slug, category: e.category })],
+    [e.title, eventPath(e)],
+  ]);
+  const head = `${hasLocation(e) ? `<link rel="stylesheet" href="${root}assets/vendor/leaflet/leaflet.css">\n` : ''}<script type="application/ld+json">${eventJsonLd(e)}</script>
+<script type="application/ld+json">${crumbs}</script>`;
   const scripts = `<script>window.SITE_TILES=${JSON.stringify(config.tiles)}</script>
 ${hasLocation(e) ? `<script src="${root}assets/vendor/leaflet/leaflet.js" defer></script>\n` : ''}<script type="module" src="${root}assets/event.js"></script>`;
   return layout({
     root,
     path: eventPath(e),
-    title: `${e.title} (${dateText})`,
+    title: eventTitle(e),
+    ogType: 'article',
     description,
     body,
     head,

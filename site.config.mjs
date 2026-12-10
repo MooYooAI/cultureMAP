@@ -14,6 +14,8 @@ export default {
   verification: {
     naver: '50a4284d33c0363d3093253063cc33695df755e5',
   },
+  // IndexNow 키(네이버·빙에 새 페이지를 바로 알리는 데 쓰는 공개 값). 사이트에 <키>.txt 파일로 올라간다.
+  indexNowKey: '49e38547727d4fc3f021f79006cbea4b',
   // 하단에 나오는 문의 이메일. 비워 두면 문의 줄이 나오지 않는다.
   contactEmail: 'nes130@naver.com',
   // 방문 후기 로봇 확인(Cloudflare Turnstile) 사이트 키. 비워 두면 로봇 확인 없이 쓴다.
